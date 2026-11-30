@@ -3,6 +3,10 @@ const statusElement = document.getElementById("moderationStatus");
 const inboxPanel = document.getElementById("moderationInbox");
 const inboxCountElement = document.getElementById("moderationInboxCount");
 const inboxListElement = document.getElementById("moderationInboxList");
+const openCountElement = document.getElementById("moderationOpenCount");
+const handledListElement = document.getElementById("moderationHandledList");
+const handledCountElement = document.getElementById("moderationHandledCount");
+const inboxNoteElement = document.getElementById("moderationInboxNote");
 const reportPanel = document.getElementById("moderationReport");
 const typeElement = document.getElementById("moderationType");
 const reportIdElement = document.getElementById("moderationReportId");
@@ -68,47 +72,56 @@ function reportSummary(report) {
   return report.context?.gameName || "Retro Run Arcade";
 }
 
-function renderInbox(reports, total, limited) {
-  inboxListElement.replaceChildren();
-  inboxCountElement.textContent = `${total} ${total === 1 ? "report" : "reports"}`;
+function createInboxItem(report) {
+  const button = document.createElement("button");
+  const heading = document.createElement("span");
+  const summary = document.createElement("strong");
+  const meta = document.createElement("span");
+  const state = document.createElement("span");
+  const handled = report.actions.length > 0;
+  button.type = "button";
+  button.className = `moderation-inbox-item${handled ? " handled" : ""}`;
+  heading.className = "moderation-inbox-item-heading";
+  summary.textContent = reportSummary(report);
+  meta.textContent = `${report.type === "player" ? "Player" : "Game issue"} · ${report.reason} · ${new Date(report.createdAt).toLocaleString()}`;
+  state.className = `moderation-inbox-state${handled ? " handled" : ""}`;
+  state.textContent = handled ? "Dealt With" : "Open";
+  heading.append(summary, state);
+  button.append(heading, meta);
+  button.addEventListener("click", async () => {
+    activeReportId = report.id;
+    statusElement.textContent = "Opening report...";
+    try {
+      await loadReport();
+    } catch (error) {
+      statusElement.textContent = error.message;
+    }
+  });
+  return button;
+}
+
+function renderInboxList(target, reports, emptyMessage) {
+  target.replaceChildren();
   if (!reports.length) {
     const empty = document.createElement("p");
     empty.className = "moderation-inbox-empty";
-    empty.textContent = "No reports have been submitted yet.";
-    inboxListElement.append(empty);
+    empty.textContent = emptyMessage;
+    target.append(empty);
+    return;
   }
-  reports.forEach((report) => {
-    const button = document.createElement("button");
-    const heading = document.createElement("span");
-    const summary = document.createElement("strong");
-    const meta = document.createElement("span");
-    const state = document.createElement("span");
-    button.type = "button";
-    button.className = "moderation-inbox-item";
-    heading.className = "moderation-inbox-item-heading";
-    summary.textContent = reportSummary(report);
-    meta.textContent = `${report.type === "player" ? "Player" : "Game issue"} · ${report.reason} · ${new Date(report.createdAt).toLocaleString()}`;
-    state.className = `moderation-inbox-state${report.actions.length ? " handled" : ""}`;
-    state.textContent = report.actions.length ? "Action Taken" : "Open";
-    heading.append(summary, state);
-    button.append(heading, meta);
-    button.addEventListener("click", async () => {
-      activeReportId = report.id;
-      statusElement.textContent = "Opening report...";
-      try {
-        await loadReport();
-      } catch (error) {
-        statusElement.textContent = error.message;
-      }
-    });
-    inboxListElement.append(button);
-  });
-  if (limited) {
-    const note = document.createElement("p");
-    note.className = "moderation-inbox-empty";
-    note.textContent = "Showing the newest 250 reports.";
-    inboxListElement.append(note);
-  }
+  target.append(...reports.map(createInboxItem));
+}
+
+function renderInbox(reports, total, limited) {
+  const openReports = reports.filter((report) => report.actions.length === 0);
+  const handledReports = reports.filter((report) => report.actions.length > 0);
+  inboxCountElement.textContent = `${total} ${total === 1 ? "report" : "reports"}`;
+  openCountElement.textContent = String(openReports.length);
+  handledCountElement.textContent = String(handledReports.length);
+  renderInboxList(inboxListElement, openReports, "No reports need review.");
+  renderInboxList(handledListElement, handledReports, "No reports have been dealt with yet.");
+  inboxNoteElement.hidden = !limited;
+  inboxNoteElement.textContent = limited ? "Showing the newest 250 reports." : "";
 }
 
 async function callModerationApi(path, body) {

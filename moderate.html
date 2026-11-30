@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Report Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261024-read-only-inbox" />
+    <link rel="stylesheet" href="styles.css?v=20261129-sorted-admin-inbox" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -32,7 +32,23 @@
             </div>
             <strong id="moderationInboxCount">0 reports</strong>
           </div>
-          <div id="moderationInboxList" class="moderation-inbox-list"></div>
+          <div class="moderation-inbox-columns">
+            <section class="moderation-inbox-column" aria-labelledby="moderationOpenTitle">
+              <div class="moderation-inbox-column-heading">
+                <h3 id="moderationOpenTitle">Needs Review</h3>
+                <strong id="moderationOpenCount">0</strong>
+              </div>
+              <div id="moderationInboxList" class="moderation-inbox-list"></div>
+            </section>
+            <section class="moderation-inbox-column handled" aria-labelledby="moderationHandledTitle">
+              <div class="moderation-inbox-column-heading">
+                <h3 id="moderationHandledTitle">Dealt With</h3>
+                <strong id="moderationHandledCount">0</strong>
+              </div>
+              <div id="moderationHandledList" class="moderation-inbox-list handled"></div>
+            </section>
+          </div>
+          <p id="moderationInboxNote" class="moderation-inbox-note" hidden></p>
         </section>
 
         <section id="moderationReport" class="moderation-report" hidden>
@@ -58,6 +74,6 @@
         </section>
       </section>
     </main>
-    <script src="moderation.js?v=20261024-read-only-inbox"></script>
+    <script src="moderation.js?v=20261129-sorted-admin-inbox"></script>
   </body>
 </html>
