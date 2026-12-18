@@ -826,9 +826,10 @@ const holidaySeason = runSeasonalProfile("holiday-season");
 const holidayShelf = holidaySeason.elements.get("seasonalGameShelf");
 assert.equal(Object.keys(holidaySeason.game.icons).length, 25);
 for (const gameId of holidaySeason.game.gameIds) {
-  const rows = holidaySeason.game.icons[gameId];
-  assert.equal(rows?.length, 9, `${gameId} should have a 9-row icon`);
-  assert.ok(rows.every((row) => /^[.ABCD]{9}$/.test(row)), `${gameId} should have valid pixel rows`);
+  const art = holidaySeason.game.icons[gameId];
+  assert.match(art || "", /<(?:path|rect|circle|ellipse)\b/, `${gameId} should have its own illustrated icon`);
+  const colorTokens = [...art.matchAll(/\b(?:fill|stroke)="([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(colorTokens.every((color) => ["a", "b", "c", "d", "none"].includes(color)), `${gameId} should use the shared icon palette`);
 }
 assert.equal(holidayShelf.hidden, false);
 assert.equal(holidayShelf.children.length, 3);
@@ -837,7 +838,8 @@ assert.match(holidayShelf.children[0].className, /featured-game-card/);
 for (const card of holidayShelf.children) {
   assert.match(card.innerHTML, /game-card-art seasonal-card-art/);
   assert.match(card.innerHTML, /game-icon-speed/);
-  assert.match(card.innerHTML, /seasonal-pixel-icon/);
+  assert.match(card.innerHTML, /seasonal-illustration/);
+  assert.doesNotMatch(card.innerHTML, /(?:fill|stroke)="[abcd]"/);
   assert.doesNotMatch(card.innerHTML, /seasonal-card-sprite/);
 }
 assert.match(holidayShelf.children[0].innerHTML, /Sleigh Bell Sprint/);
@@ -1060,7 +1062,7 @@ globalThis.__parityTest = {
 const parityHoliday = runParityProfile("holiday-season");
 for (const card of parityHoliday.elements.get("seasonalGameShelf").children) {
   assert.match(card.innerHTML, /game-card-art seasonal-card-art/);
-  assert.match(card.innerHTML, /seasonal-pixel-icon/);
+  assert.match(card.innerHTML, /seasonal-illustration/);
 }
 parityHoliday.elements.get("seasonalGameShelf").children[0].click();
 parityHoliday.elements.get("seasonalStartButton").click();

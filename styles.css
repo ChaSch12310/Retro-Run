@@ -7028,15 +7028,15 @@ body.game-library-open .game-library {
   --badge-fill: #17324c;
 }
 
-.seasonal-pixel-icon {
+.seasonal-illustration {
   position: absolute;
   z-index: 2;
-  left: 31%;
-  top: 12%;
-  width: 64%;
-  height: 76%;
+  left: 25%;
+  top: 5%;
+  width: 72%;
+  height: 90%;
   overflow: visible;
-  image-rendering: pixelated;
+  filter: drop-shadow(3px 4px 0 rgba(6, 13, 20, 0.55));
 }
 
 .seasonal-card-copy {

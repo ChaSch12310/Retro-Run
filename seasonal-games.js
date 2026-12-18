@@ -452,89 +452,116 @@ const SEASONAL_GAMES = [
 ];
 
 const SEASONAL_ICON_ART = {
-  "sleigh-bell-sprint": [
-    "..BBB....", "..BAB....", "..BBB....", ".CCCCCCC.", ".CAAAAAC.", ".CAABAAC.", ".CAAAAAC.", ".CCCCCCC.", ".........",
-  ],
-  "menorah-light-quest": [
-    "ABABABABA", "C.C.C.C.C", "C.C.C.C.C", "C.C.C.C.C", "CCCCCCCCC", "....C....", "....C....", "..CCCCC..", ".........",
-  ],
-  "seven-principles-journey": [
-    "A.A.B.A.A", "C.C.C.C.C", "C.C.C.C.C", "CCCCCCCCC", ".BBBBBBB.", "..CCCCC..", "....C....", "..CCCCC..", ".........",
-  ],
-  "pumpkin-panic": [
-    "....B....", "....B....", "..AAAAA..", ".AAAAAAA.", ".ADAADAA.", ".AAAAAAA.", "..ADADA..", "..AAAAA..", ".........",
-  ],
-  "turkey-trot-trouble": [
-    "ABABABABA", "ABABABABA", ".AAAAAAA.", "..AAAAA..", "...ACA...", "...AAA...", "..A.A.A..", "..C...C..", ".........",
-  ],
-  "midnight-rush": [
-    "..CCCCC..", ".CAAAAAC.", "CAAAAACAC", "CAAAACCCC", "CAAAAACAC", "CAAAAAAAC", ".CAAAAAC.", "..CCCCC..", ".........",
-  ],
-  "heartbreaker-highway": [
-    ".........", ".AA...AA.", "AAAA.AAAA", "AAAAAAAAA", ".AAAAAAA.", "..AAAAA..", "...AAA...", "....A....", ".........",
-  ],
-  "lucky-clover-chase": [
-    ".........", ".AA...AA.", ".AAA.AAA.", "..AAAAA..", ".AAA.AAA.", ".AA...AA.", "....B....", "....B....", ".........",
-  ],
-  "egg-hunt-dash": [
-    "....A....", "...AAA...", "..AAAAA..", "..AABAA..", ".AABBBBA.", ".AAAAAAA.", "..AAAAA..", "...CCC...", ".........",
-  ],
-  "lantern-dragon-run": [
-    "....C....", "...CCC...", "..AAAAA..", ".ABBBBBA.", ".ABBBBBA.", "..AAAAA..", "...CCC...", "....C....", ".........",
-  ],
-  "firework-flyer": [
-    "A...B...A", ".A..B..A.", "..A.B.A..", "BBBCCCBBB", "..A.C.A..", ".A..C..A.", "A...C...A", "....C....", ".........",
-  ],
-  "groundhog-loop": [
-    ".........", ".AA...AA.", ".AAAAAAA.", ".ACAAACA.", ".AAAAAAA.", "..ADADA..", "..AAAAA..", "...AAA...", ".........",
-  ],
-  "float-frenzy": [
-    ".........", ".BB...BB.", "BAAAAAAAB", "AAACCCAAA", "AACADACAA", ".AAAAAAA.", "..A...A..", "..C...C..", ".........",
-  ],
-  "color-rush": [
-    "..A...B..", "...A.B...", "A..A.B..A", ".A.ABA.A.", "..AABBA..", ".B.BAB.B.", "B..B.A..B", "...B.A...", "..B...A..",
-  ],
-  "festival-of-lights": [
-    "....B....", "...BBB...", "....B....", "..AAAAA..", ".AABABAA.", ".AAAAAAA.", "..CCCCC..", "...CCC...", ".........",
-  ],
-  "moonlight-delivery": [
-    "...BBBB..", "..BBBBB..", ".BBB.....", ".BBB.....", ".BBB.....", "..BBBBB..", "...BBBB..", ".........", ".........",
-  ],
-  "marigold-path": [
-    "..AAAAA..", ".AAAAAAA.", "AAACACAAA", "AAACACAAA", "AAAADAAAA", ".ACCCCAA.", "..AAAAA..", "...A.A...", ".........",
-  ],
-  "planet-patrol": [
-    "..CCCCC..", ".CAAAAAC.", "CAABBAAAC", "CABBAAAAC", "CAAABBAAC", "CAAABBBAC", ".CAAAAAC.", "..CCCCC..", ".........",
-  ],
-  "upside-down-arcade": [
-    "A...B...A", "AA.BBB.AA", ".AABBAA..", "..AAAAA..", "..ACACA..", "..AAAAA..", "...ADA...", "..AAAAA..", ".........",
-  ],
-  "sun-chase": [
-    "A...A...A", ".A..A..A.", "..AAAAA..", "..ABBBA..", "AAAABAAAA", "..ABBBA..", "..AAAAA..", ".A..A..A.", "A...A...A",
-  ],
-  "harvest-moon-maze": [
-    "A..A.A..A", ".A.A.A.A.", "..AAAAA..", "...AAA...", "....A....", "....A....", "....A....", "....A....", ".........",
-  ],
-  "snow-day-sled-escape": [
-    ".........", "..CCCCC..", ".CAAAAAC.", ".CAAABAC.", "..CCCCC..", "...AAA...", ".AAAAAAA.", ".CCCCCCC.", ".........",
-  ],
-  "carnival-beat-run": [
-    "...CCC...", "..CAAAC..", "..CAAAC..", "..CAAAC..", "..CAAAC..", "..CAAAC..", "...CCC...", "..C...C..", ".C.....C.",
-  ],
-  "back-to-school-dash": [
-    ".........", "CAAADAAAC", "CAAADAAAC", "CAAADAAAC", "CAAADAAAC", "CAAADAAAC", "CAAADAAAC", "CCCCCCCCC", ".........",
-  ],
-  "winter-solstice-star-quest": [
-    "....B....", "....B....", "...BBB...", "BBBBBBBBB", ".BBBBBBB.", "..BBBBB..", "..BB.BB..", ".BB...BB.", ".........",
-  ],
+  "sleigh-bell-sprint": `
+    <path d="M10 18h28v23H10z" fill="a"/><path d="M8 14h32v8H8z" fill="b"/>
+    <path d="M21 14h6v27h-6z" fill="c" stroke="none"/>
+    <path d="M24 14c-10 0-13-2-12-7 5-4 11 2 12 7Zm0 0c10 0 13-2 12-7-5-4-11 2-12 7Z" fill="a"/>
+    <path d="M12 26h8M29 26h7" fill="none" stroke="c" stroke-width="2"/>`,
+  "menorah-light-quest": `
+    <path d="M8 27h32v5H8zM22 31h4v9h-4zM15 40h18v3H15z" fill="c"/>
+    <path d="M8 18v9m4-9v9m4-9v9m4-9v9m4-13v13m4-9v9m4-9v9m4-9v9m4-9v9" fill="none" stroke="c" stroke-width="2"/>
+    <path d="m8 11-2 5h4zm4 0-2 5h4zm4 0-2 5h4zm4 0-2 5h4zm4-4-2 5h4zm4 4-2 5h4zm4 0-2 5h4zm4 0-2 5h4zm4 0-2 5h4z" fill="b" stroke="none"/>`,
+  "seven-principles-journey": `
+    <path d="M8 30h32v5H8zM22 35h4v6h-4zM14 41h20v3H14z" fill="b"/>
+    <path d="M9 18v12m5-14v14m5-12v12m5-14v14m5-12v12m5-14v14m5-12v12" fill="none" stroke="c" stroke-width="2.5"/>
+    <path d="M9 11l-3 5h6Zm5-2-3 5h6Zm5 2-3 5h6Zm5-2-3 5h6Zm5 2-3 5h6Zm5-2-3 5h6Zm5 2-3 5h6Z" fill="a"/>`,
+  "pumpkin-panic": `
+    <path d="M22 8h6l-2 8h-5z" fill="b"/><path d="M7 26c0-11 6-15 17-15s17 4 17 15-6 17-17 17S7 37 7 26Z" fill="a"/>
+    <path d="M17 18c-4 8-4 14 0 21m14-21c4 8 4 14 0 21" fill="none" stroke="b" stroke-width="2"/>
+    <path d="m14 25 6-5 1 7zm20 0-6-5-1 7zM16 33l4 2 4-3 4 3 4-2-2 6H18z" fill="d" stroke="none"/>`,
+  "turkey-trot-trouble": `
+    <path d="M7 32C1 25 3 16 8 14l6 8c-3-12 3-17 8-14l2 13c2-12 8-15 12-11l-3 13 7-7c5 4 5 12-2 17Z" fill="b"/>
+    <path d="M13 34c0-8 5-14 13-14s13 6 13 14-5 10-13 10-13-3-13-10Z" fill="a"/>
+    <path d="M18 20c-3-4-2-9 3-10 5 1 6 4 5 10" fill="a"/>
+    <circle cx="22" cy="15" r="1.5" fill="d" stroke="none"/><path d="m26 16 6 2-6 3z" fill="b"/>
+    <path d="M20 43v3m10-3v3" fill="none" stroke="b" stroke-width="3"/>`,
+  "midnight-rush": `
+    <circle cx="24" cy="25" r="18" fill="c"/><circle cx="24" cy="25" r="13" fill="a"/>
+    <path d="M24 12v3m0 20v3M11 25h3m20 0h3M24 25V15m0 10 8 5" fill="none" stroke="d" stroke-width="3"/>
+    <path d="M19 4h10" fill="none" stroke="b" stroke-width="3"/>`,
+  "heartbreaker-highway": `
+    <path d="M24 42 7 25C-1 16 6 7 15 9c5 1 8 5 9 7 1-2 4-6 9-7 9-2 16 7 8 16Z" fill="a"/>
+    <path d="M12 20c1-5 5-7 9-5m11 1 4 3" fill="none" stroke="c" stroke-width="2.5"/>
+    <path d="m16 27 5-5 3 4 4-4 5 5" fill="none" stroke="b" stroke-width="2.5"/>`,
+  "lucky-clover-chase": `
+    <circle cx="17" cy="16" r="8" fill="a"/><circle cx="31" cy="16" r="8" fill="a"/>
+    <circle cx="17" cy="30" r="8" fill="a"/><circle cx="31" cy="30" r="8" fill="a"/>
+    <path d="m25 28 9 14h6" fill="none" stroke="b" stroke-width="4"/>
+    <circle cx="24" cy="23" r="3" fill="b" stroke="none"/>`,
+  "egg-hunt-dash": `
+    <path d="M24 5c-9 0-16 13-16 25 0 9 6 14 16 14s16-5 16-14C40 18 33 5 24 5Z" fill="c"/>
+    <path d="M10 27c8 5 20 5 28 0M12 36c7-4 17-4 24 0" fill="none" stroke="a" stroke-width="4"/>
+    <path d="m19 17 5-4 5 4-5 4z" fill="b" stroke="none"/>`,
+  "lantern-dragon-run": `
+    <path d="M24 4v7M18 8h12M14 15h20v25H14z" fill="none" stroke="b" stroke-width="3"/>
+    <path d="M11 17h26v5H11zM13 22h22v14H13zM11 36h26v5H11z" fill="a"/>
+    <path d="M19 23v12m10-12v12m-5 6v5" fill="none" stroke="b" stroke-width="3"/>`,
+  "firework-flyer": `
+    <circle cx="24" cy="22" r="6" fill="b"/><path d="M24 5v8m0 18v10M7 22h8m18 0h8M12 10l6 6m12 12 6 6m0-24-6 6m-12 12-6 6" fill="none" stroke="a" stroke-width="3"/>
+    <path d="m24 16 2 5 6 1-5 3 2 5-5-3-5 3 2-5-5-3 6-1z" fill="c" stroke="none"/>`,
+  "groundhog-loop": `
+    <path d="M10 34V18l8-9 6 6 6-6 8 9v16c0 8-6 11-14 11S10 42 10 34Z" fill="a"/>
+    <path d="m14 24 7 2m13-2-7 2" fill="none" stroke="c" stroke-width="3"/>
+    <circle cx="20" cy="28" r="2" fill="d" stroke="none"/><circle cx="28" cy="28" r="2" fill="d" stroke="none"/>
+    <path d="m21 34 3-3 3 3-3 3z" fill="d"/><path d="M21 38h6v5h-6z" fill="c"/>`,
+  "float-frenzy": `
+    <path d="M5 18c6-8 12-7 19-2 7-5 13-6 19 2l-4 18c-5 6-10 5-15 1-5 4-10 5-15-1Z" fill="a"/>
+    <path d="M12 23h9l-3 6h-5zm15 0h9l-1 6h-5z" fill="d" stroke="none"/>
+    <path d="M17 39c5 5 9 5 14 0" fill="none" stroke="b" stroke-width="3"/>
+    <circle cx="8" cy="12" r="3" fill="b"/><circle cx="40" cy="12" r="3" fill="b"/>`,
+  "color-rush": `
+    <path d="M24 6c-3 7-13 18-13 26 0 8 5 13 13 13s13-5 13-13C37 24 27 13 24 6Z" fill="a"/>
+    <path d="M24 13c3 8 7 13 7 20 0 4-3 7-7 7" fill="none" stroke="b" stroke-width="4"/>
+    <circle cx="7" cy="13" r="3" fill="b"/><circle cx="40" cy="14" r="3" fill="c"/><circle cx="5" cy="34" r="2" fill="c"/>`,
+  "festival-of-lights": `
+    <path d="M24 4c-7 9-7 15 0 18 7-3 7-9 0-18Z" fill="b"/><path d="M24 12c-3 5-3 7 0 9 3-2 3-4 0-9Z" fill="c" stroke="none"/>
+    <path d="M8 24h32l-5 14H13z" fill="a"/><path d="M13 38h22v4H13z" fill="b"/>
+    <path d="M12 27h24" fill="none" stroke="c" stroke-width="2"/>`,
+  "moonlight-delivery": `
+    <path d="M29 6c-10 2-15 9-15 18 0 8 6 14 15 15-4 4-10 5-15 2C4 36 1 26 5 17 9 8 19 3 29 6Z" fill="b"/>
+    <path d="M26 27h17v16H26z" fill="a"/><path d="M24 24h21v7H24z" fill="c"/>
+    <path d="M32 24h5v19h-5z" fill="b" stroke="none"/>`,
+  "marigold-path": `
+    <path d="M10 21c0-10 5-16 14-16s14 6 14 16v10l-5 3v8H15v-8l-5-3Z" fill="c"/>
+    <circle cx="18" cy="22" r="5" fill="a"/><circle cx="30" cy="22" r="5" fill="a"/>
+    <path d="m24 26-3 5h6z" fill="d"/><path d="M18 36h12m-8-3v7m4-7v7" fill="none" stroke="a" stroke-width="2"/>
+    <path d="m20 7 4-4 4 4" fill="none" stroke="b" stroke-width="3"/>`,
+  "planet-patrol": `
+    <circle cx="24" cy="24" r="19" fill="b"/><path d="m13 10 7 3 2 7-7 5-7-3m26-11-5 8 4 5 9-2m-21 6 6 1 3 8-7 6-6-7z" fill="a"/>
+    <path d="M10 35c8 5 19 6 28-1" fill="none" stroke="c" stroke-width="2"/>`,
+  "upside-down-arcade": `
+    <path d="M8 24 4 8l13 9 7-13 7 13 13-9-4 16Z" fill="a"/>
+    <circle cx="4" cy="8" r="3" fill="b"/><circle cx="24" cy="4" r="3" fill="b"/><circle cx="44" cy="8" r="3" fill="b"/>
+    <path d="M9 24h30v8H9z" fill="b"/><circle cx="18" cy="36" r="2" fill="c"/><circle cx="30" cy="36" r="2" fill="c"/>`,
+  "sun-chase": `
+    <circle cx="24" cy="24" r="12" fill="b"/><path d="M24 2v8m0 28v8M2 24h8m28 0h8M8 8l6 6m20 20 6 6m0-32-6 6M14 34l-6 6" fill="none" stroke="a" stroke-width="4"/>
+    <path d="M18 19c3-3 9-3 12 0" fill="none" stroke="c" stroke-width="2"/>`,
+  "harvest-moon-maze": `
+    <path d="M24 6v38" fill="none" stroke="b" stroke-width="4"/>
+    <path d="M23 15C14 15 9 11 9 5c9 0 14 4 14 10Zm2 7c9 0 14-4 14-10-9 0-14 4-14 10Zm-2 7C14 29 9 25 9 19c9 0 14 4 14 10Zm2 7c9 0 14-4 14-10-9 0-14 4-14 10Z" fill="a"/>
+    <path d="M18 43h12" fill="none" stroke="c" stroke-width="3"/>`,
+  "snow-day-sled-escape": `
+    <path d="M10 14h28v19H10z" fill="a"/><path d="M7 31h34v5H7z" fill="c"/>
+    <path d="M12 36v5h25l5-5m-31 7h29" fill="none" stroke="b" stroke-width="3"/>
+    <path d="M17 18h14m-14 5h14" fill="none" stroke="c" stroke-width="2"/>`,
+  "carnival-beat-run": `
+    <path d="M10 14h28v25H10z" fill="a"/><path d="M10 14h28v6H10zM10 35h28v6H10z" fill="c"/>
+    <path d="M17 20v15m14-15v15" fill="none" stroke="b" stroke-width="3"/>
+    <path d="M12 11 7 3m29 8 5-8" fill="none" stroke="b" stroke-width="3"/>
+    <circle cx="6" cy="4" r="3" fill="c"/><circle cx="42" cy="4" r="3" fill="c"/>`,
+  "back-to-school-dash": `
+    <path d="M5 10c8-3 14-2 19 2 5-4 11-5 19-2v29c-8-3-14-2-19 2-5-4-11-5-19-2Z" fill="c"/>
+    <path d="M24 12v29M10 18h9m-9 7h9m10-7h9m-9 7h9" fill="none" stroke="b" stroke-width="2.5"/>
+    <path d="M5 10v29m38-29v29" fill="none" stroke="a" stroke-width="3"/>`,
+  "winter-solstice-star-quest": `
+    <path d="m24 3 6 13 14 2-10 10 2 15-12-7-12 7 2-15L4 18l14-2Z" fill="b"/>
+    <path d="m24 11 3 9 9 1-7 6 2 9-7-5-7 5 2-9-7-6 9-1Z" fill="c" stroke="none"/>`,
 };
 
 function seasonalPixelIcon(game) {
-  const colors = { A: game.accent, B: game.secondary, C: "#f6f3de", D: "#0b1520" };
-  const pixels = SEASONAL_ICON_ART[game.id]
-    .flatMap((row, y) => [...row].map((pixel, x) => pixel === "." ? "" : `<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[pixel]}"/>`))
-    .join("");
-  return `<svg class="seasonal-pixel-icon" viewBox="0 0 9 9" aria-hidden="true" focusable="false" shape-rendering="crispEdges">${pixels}</svg>`;
+  const colors = { a: game.accent, b: game.secondary, c: "#f6f3de", d: "#0b1520" };
+  const art = SEASONAL_ICON_ART[game.id].replace(/(fill|stroke)="([abcd])"/g, (_, property, color) => `${property}="${colors[color]}"`);
+  return `<svg class="seasonal-illustration" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g stroke="#0b1520" stroke-width="2.5" stroke-linejoin="miter" stroke-linecap="square">${art}</g></svg>`;
 }
 
 function createSeasonalMenuCard(game, featured, onClick) {
