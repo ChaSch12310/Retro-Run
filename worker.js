@@ -18,6 +18,8 @@ const MAX_FRIEND_CHAT_MEMBERS = 10;
 const MAX_FRIEND_CONVERSATIONS = 100;
 const CHAT_HISTORY_LIMIT = 50;
 const CHAT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const ADMIN_SESSION_MS = 15 * 60 * 1000;
+const ADMIN_PAGE_SIZE = 50;
 const PLAYER_REPORT_REASONS = new Set([
   "harassment",
   "inappropriate",
@@ -475,6 +477,31 @@ export class AccountStore {
       );
       CREATE INDEX IF NOT EXISTS moderation_actions_report
         ON moderation_actions(report_id, created_at);
+      CREATE TABLE IF NOT EXISTS admin_sessions (
+        token_hash TEXT PRIMARY KEY,
+        expires_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS deleted_messages (
+        id TEXT PRIMARY KEY,
+        channel TEXT NOT NULL,
+        conversation_id TEXT,
+        user_id TEXT NOT NULL,
+        username TEXT NOT NULL,
+        body TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        deleted_at INTEGER NOT NULL,
+        moderator_user_id TEXT NOT NULL,
+        report_id TEXT
+      );
+      CREATE INDEX IF NOT EXISTS deleted_messages_deleted_at ON deleted_messages(deleted_at);
+      CREATE TABLE IF NOT EXISTS admin_actions (
+        id TEXT PRIMARY KEY,
+        action TEXT NOT NULL,
+        target_user_id TEXT,
+        message_id TEXT,
+        channel TEXT,
+        created_at INTEGER NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS follows (
         follower_user_id TEXT NOT NULL,
         followed_user_id TEXT NOT NULL,
@@ -1549,6 +1576,169 @@ export class AccountStore {
     return { moderator: moderator || { id: "moderation-admin", tag: adminTag } };
   }
 
+  async handleAdminSession(request) {
+    const authentication = await this.authenticateModerator(request, await readJson(request));
+    if (authentication.response) return authentication.response;
+    const token = randomToken();
+    const expiresAt = Date.now() + ADMIN_SESSION_MS;
+    this.sql.exec("DELETE FROM admin_sessions WHERE expires_at <= ?", Date.now());
+    this.sql.exec(
+      "INSERT INTO admin_sessions (token_hash, expires_at) VALUES (?, ?)",
+      await sha256(token),
+      expiresAt
+    );
+    return jsonResponse({ token, expiresAt });
+  }
+
+  async requireAdminSession(body) {
+    const token = typeof body.token === "string" ? body.token : "";
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return errorResponse("Unlock admin tools first.", 403);
+    const session = this.one(
+      "SELECT expires_at FROM admin_sessions WHERE token_hash = ?",
+      await sha256(token)
+    );
+    if (!session || Number(session.expires_at) <= Date.now()) {
+      return errorResponse("Admin session expired. Unlock again.", 403);
+    }
+    return null;
+  }
+
+  async handleAdminMessages(request) {
+    const body = await readJson(request);
+    const denied = await this.requireAdminSession(body);
+    if (denied) return denied;
+    const channel = String(body.channel || "all");
+    const status = String(body.status || "live");
+    const offset = Number(body.offset || 0);
+    if (!["all", "public", "direct", "group"].includes(channel)
+      || !["live", "deleted"].includes(status)
+      || !Number.isSafeInteger(offset) || offset < 0) return errorResponse("Invalid message filter.");
+    const source = status === "deleted"
+      ? `SELECT messages.id, messages.channel, messages.conversation_id, messages.user_id,
+                messages.username, messages.body, messages.created_at, messages.deleted_at
+         FROM deleted_messages AS messages`
+      : `SELECT messages.id, 'public' AS channel, NULL AS conversation_id, messages.user_id,
+                messages.username, messages.body, messages.created_at, NULL AS deleted_at
+         FROM chat_messages AS messages
+         UNION ALL
+         SELECT messages.id, conversations.conversation_type AS channel,
+                messages.conversation_id, messages.user_id, messages.username,
+                messages.body, messages.created_at, NULL AS deleted_at
+         FROM friend_messages AS messages
+         JOIN friend_conversations AS conversations ON conversations.id = messages.conversation_id`;
+    const filtered = `SELECT source.*, COALESCE(NULLIF(users.display_name, ''), source.username) AS display_name,
+                            COALESCE(users.username, source.username) AS tag,
+                            conversations.title AS conversation_title
+                     FROM (${source}) AS source
+                     LEFT JOIN users ON users.id = source.user_id
+                     LEFT JOIN friend_conversations AS conversations ON conversations.id = source.conversation_id
+                     WHERE (? = 'all' OR source.channel = ?)`;
+    const count = Number(this.one(`SELECT COUNT(*) AS count FROM (${filtered})`, channel, channel)?.count) || 0;
+    const rows = this.sql.exec(
+      `SELECT * FROM (${filtered}) ORDER BY ${status === "deleted" ? "deleted_at" : "created_at"} DESC, id DESC LIMIT ? OFFSET ?`,
+      channel,
+      channel,
+      ADMIN_PAGE_SIZE,
+      offset
+    ).toArray();
+    return jsonResponse({ messages: rows.map((row) => ({
+      id: row.id,
+      channel: row.channel,
+      conversation: row.conversation_title || "",
+      username: row.display_name,
+      tag: row.tag,
+      body: row.body,
+      createdAt: Number(row.created_at),
+      deletedAt: row.deleted_at === null ? null : Number(row.deleted_at),
+    })), total: count, offset, pageSize: ADMIN_PAGE_SIZE });
+  }
+
+  async handleAdminAccounts(request) {
+    const body = await readJson(request);
+    const denied = await this.requireAdminSession(body);
+    if (denied) return denied;
+    const query = String(body.query || "").trim().slice(0, 80);
+    const offset = Number(body.offset || 0);
+    if (!Number.isSafeInteger(offset) || offset < 0) return errorResponse("Invalid account page.");
+    const where = "instr(lower(username), lower(?)) > 0 OR instr(lower(COALESCE(display_name, '')), lower(?)) > 0";
+    const total = Number(this.one(`SELECT COUNT(*) AS count FROM users WHERE ${where}`, query, query)?.count) || 0;
+    const users = this.sql.exec(
+      `SELECT id, username AS tag, COALESCE(NULLIF(display_name, ''), username) AS username,
+              banned_at, created_at FROM users WHERE ${where}
+       ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      query, query, ADMIN_PAGE_SIZE, offset
+    ).toArray().map((user) => ({
+      id: user.id, tag: user.tag, username: user.username,
+      banned: Number(user.banned_at) > 0, createdAt: Number(user.created_at),
+    }));
+    return jsonResponse({ users, total, offset, pageSize: ADMIN_PAGE_SIZE });
+  }
+
+  archiveMessage(messageId, moderatorId, reportId = null) {
+    const publicMessage = this.one(
+      "SELECT id, user_id, username, body, created_at FROM chat_messages WHERE id = ?", messageId
+    );
+    const friendMessage = publicMessage ? null : this.one(
+      `SELECT messages.id, messages.conversation_id, messages.user_id, messages.username,
+              messages.body, messages.created_at, conversations.conversation_type AS channel
+       FROM friend_messages AS messages
+       JOIN friend_conversations AS conversations ON conversations.id = messages.conversation_id
+       WHERE messages.id = ?`, messageId
+    );
+    const message = publicMessage || friendMessage;
+    if (!message) return null;
+    const channel = publicMessage ? "public" : message.channel;
+    this.sql.exec(
+      `INSERT INTO deleted_messages
+       (id, channel, conversation_id, user_id, username, body, created_at, deleted_at, moderator_user_id, report_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      message.id, channel, message.conversation_id || null, message.user_id,
+      message.username, message.body, message.created_at, Date.now(), moderatorId, reportId
+    );
+    this.sql.exec(
+      `DELETE FROM ${channel === "public" ? "chat_messages" : "friend_messages"} WHERE id = ?`,
+      messageId
+    );
+    return { id: message.id, channel, userId: message.user_id };
+  }
+
+  async handleAdminDirectAction(request) {
+    const body = await readJson(request);
+    const authentication = await this.authenticateModerator(request, body);
+    if (authentication.response) return authentication.response;
+    const action = String(body.action || "");
+    if (action === "remove-message") {
+      const messageId = String(body.messageId || "");
+      if (!/^[a-f0-9-]{20,50}$/i.test(messageId)) return errorResponse("Choose a valid message.");
+      const removed = this.archiveMessage(messageId, authentication.moderator.id);
+      if (!removed) return errorResponse("That message is no longer available.", 404);
+      this.sql.exec(
+        "INSERT INTO admin_actions (id, action, target_user_id, message_id, channel, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        crypto.randomUUID(), action, removed.userId, removed.id, removed.channel, Date.now()
+      );
+      return jsonResponse({ completed: true });
+    }
+    if (action === "ban-account") {
+      const userId = String(body.userId || "");
+      if (!/^[a-f0-9-]{20,50}$/i.test(userId)) return errorResponse("Choose a valid account.");
+      const target = this.one("SELECT id, username, banned_at FROM users WHERE id = ?", userId);
+      if (!target) return errorResponse("That account was not found.", 404);
+      if (target.id === authentication.moderator.id
+        || target.username === normalizeUsername(this.env.MODERATION_ADMIN_TAG || "creator")) {
+        return errorResponse("The moderation account cannot ban itself.", 403);
+      }
+      if (Number(target.banned_at) > 0) return errorResponse("That account is already banned.", 409);
+      this.sql.exec("UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?", Date.now(), "Admin action", userId);
+      this.sql.exec("DELETE FROM sessions WHERE user_id = ?", userId);
+      this.sql.exec(
+        "INSERT INTO admin_actions (id, action, target_user_id, message_id, channel, created_at) VALUES (?, ?, ?, NULL, NULL, ?)",
+        crypto.randomUUID(), action, userId, Date.now()
+      );
+      return jsonResponse({ completed: true });
+    }
+    return errorResponse("Choose a valid moderation action.");
+  }
+
   async handleModerationReport(request) {
     const body = await readJson(request);
     const reportId = String(body.reportId || "");
@@ -1606,8 +1796,7 @@ export class AccountStore {
       this.sql.exec("DELETE FROM sessions WHERE user_id = ?", source.target_user_id);
     } else {
       if (!source.message_id) return errorResponse("This report has no post to take down.", 409);
-      this.sql.exec("DELETE FROM chat_messages WHERE id = ?", source.message_id);
-      this.sql.exec("DELETE FROM friend_messages WHERE id = ?", source.message_id);
+      this.archiveMessage(source.message_id, authentication.moderator.id, reportId);
     }
     this.sql.exec(
       `INSERT INTO moderation_actions (
@@ -1845,6 +2034,18 @@ export class AccountStore {
       }
       if (url.pathname === "/api/moderation/action" && request.method === "POST") {
         return await this.handleModerationAction(request);
+      }
+      if (url.pathname === "/api/moderation/session" && request.method === "POST") {
+        return await this.handleAdminSession(request);
+      }
+      if (url.pathname === "/api/moderation/messages" && request.method === "POST") {
+        return await this.handleAdminMessages(request);
+      }
+      if (url.pathname === "/api/moderation/accounts" && request.method === "POST") {
+        return await this.handleAdminAccounts(request);
+      }
+      if (url.pathname === "/api/moderation/direct-action" && request.method === "POST") {
+        return await this.handleAdminDirectAction(request);
       }
       return errorResponse("API route not found.", 404);
     } catch (error) {

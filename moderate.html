@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Report Control Center | Retro Run</title>
+    <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261129-sorted-admin-inbox" />
+    <link rel="stylesheet" href="styles.css?v=20261217-admin-backend" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -15,7 +15,7 @@
         <header class="moderation-header">
           <div>
             <span class="eyebrow">Creator Access</span>
-            <h1 id="moderationTitle">Report Control Center</h1>
+            <h1 id="moderationTitle">Admin Control Center</h1>
           </div>
           <span class="moderation-lock" aria-hidden="true">Review Mode</span>
         </header>
@@ -23,6 +23,66 @@
         <p id="moderationStatus" class="moderation-status" role="status">
           Loading current and previous reports...
         </p>
+
+        <nav class="admin-tabs" aria-label="Admin sections">
+          <button id="adminReportsTab" class="admin-tab active" type="button" aria-current="page">Reports</button>
+          <button id="adminMessagesTab" class="admin-tab" type="button">Messages</button>
+          <button id="adminAccountsTab" class="admin-tab" type="button">Accounts</button>
+        </nav>
+
+        <form id="adminUnlockForm" class="admin-unlock" hidden>
+          <h2>Unlock Private Admin Tools</h2>
+          <p>Messages, including private chats, and account tools require the moderation password. Access lasts 15 minutes in this tab.</p>
+          <label for="adminUnlockPassword">Moderation password</label>
+          <div class="admin-unlock-row">
+            <input id="adminUnlockPassword" type="password" autocomplete="current-password" required />
+            <button class="primary-button" type="submit">Unlock</button>
+          </div>
+        </form>
+
+        <section id="adminMessagesPanel" class="admin-panel" hidden>
+          <div class="moderation-inbox-heading">
+            <div><span class="eyebrow">Locker Room Archive</span><h2>Chat Messages</h2></div>
+            <strong id="adminMessagesCount">0 messages</strong>
+          </div>
+          <div class="admin-controls">
+            <div class="admin-segment" aria-label="Message status">
+              <button id="adminLiveButton" class="active" type="button">Live</button>
+              <button id="adminDeletedButton" type="button">Deleted</button>
+            </div>
+            <label for="adminChannel">Show</label>
+            <select id="adminChannel">
+              <option value="all">All chats</option>
+              <option value="public">Locker Room</option>
+              <option value="direct">Direct messages</option>
+              <option value="group">Group chats</option>
+            </select>
+          </div>
+          <div id="adminMessagesList" class="admin-list"></div>
+          <div class="admin-pagination">
+            <button id="adminMessagesPrevious" class="secondary-button" type="button">Previous</button>
+            <span id="adminMessagesPage"></span>
+            <button id="adminMessagesNext" class="secondary-button" type="button">Next</button>
+          </div>
+        </section>
+
+        <section id="adminAccountsPanel" class="admin-panel" hidden>
+          <div class="moderation-inbox-heading">
+            <div><span class="eyebrow">Player Directory</span><h2>Accounts</h2></div>
+            <strong id="adminAccountsCount">0 accounts</strong>
+          </div>
+          <form id="adminAccountSearchForm" class="admin-search">
+            <label for="adminAccountQuery">Find by username or tag</label>
+            <input id="adminAccountQuery" type="search" maxlength="80" placeholder="Search players" />
+            <button class="primary-button" type="submit">Search</button>
+          </form>
+          <div id="adminAccountsList" class="admin-list"></div>
+          <div class="admin-pagination">
+            <button id="adminAccountsPrevious" class="secondary-button" type="button">Previous</button>
+            <span id="adminAccountsPage"></span>
+            <button id="adminAccountsNext" class="secondary-button" type="button">Next</button>
+          </div>
+        </section>
 
         <section id="moderationInbox" class="moderation-inbox" hidden>
           <div class="moderation-inbox-heading">
@@ -74,6 +134,6 @@
         </section>
       </section>
     </main>
-    <script src="moderation.js?v=20261129-sorted-admin-inbox"></script>
+    <script src="moderation.js?v=20261217-admin-backend"></script>
   </body>
 </html>

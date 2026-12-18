@@ -8511,6 +8511,154 @@ body.retro-keyboard-open textarea:read-only {
   text-align: center;
 }
 
+.admin-tabs {
+  display: flex;
+  gap: 9px;
+  margin-top: 20px;
+  border-bottom: 5px solid #07131f;
+}
+
+.admin-tab,
+.admin-segment button {
+  padding: 10px 15px;
+  color: #f6f3de;
+  background: #294967;
+  border: 3px solid #07131f;
+  font: 900 0.8rem/1.2 "Arial Black", Impact, sans-serif;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.admin-tab.active,
+.admin-segment button.active {
+  color: #10263a;
+  background: #f0bf43;
+}
+
+.admin-panel,
+.admin-unlock {
+  margin-top: 22px;
+}
+
+.admin-unlock {
+  padding: 18px;
+  background: #0d2437;
+  border: 4px solid #07131f;
+}
+
+.admin-unlock h2 {
+  margin: 0 0 8px;
+  color: #f0bf43;
+  text-transform: uppercase;
+}
+
+.admin-unlock p {
+  line-height: 1.4;
+}
+
+.admin-unlock label,
+.admin-search label,
+.admin-controls label {
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.admin-unlock-row,
+.admin-search,
+.admin-controls,
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-unlock-row input,
+.admin-search input,
+.admin-controls select {
+  min-width: 0;
+  flex: 1 1 210px;
+  padding: 11px;
+  color: #10263a;
+  background: #f6f3de;
+  border: 3px solid #07131f;
+  font: 800 0.9rem/1.3 "Trebuchet MS", sans-serif;
+}
+
+.admin-search {
+  margin: 16px 0;
+}
+
+.admin-search label {
+  flex-basis: 100%;
+}
+
+.admin-controls {
+  margin: 16px 0;
+}
+
+.admin-segment {
+  display: flex;
+  gap: 4px;
+}
+
+.admin-list {
+  display: grid;
+  gap: 10px;
+  max-height: 65dvh;
+  padding: 8px;
+  overflow: auto;
+  background: #0d2437;
+  border: 4px solid #07131f;
+}
+
+.admin-list-card {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 14px;
+  background: #213f5b;
+  border-left: 6px solid #f0bf43;
+  overflow-wrap: anywhere;
+}
+
+.admin-list-card p {
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.admin-list-card small,
+.admin-list-heading span {
+  color: #c6d0bf;
+}
+
+.admin-list-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-list-card button {
+  justify-self: start;
+  padding: 8px 12px;
+}
+
+.admin-pagination {
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.admin-pagination button:disabled {
+  opacity: 0.5;
+}
+
+.admin-panel[hidden],
+.admin-unlock[hidden] {
+  display: none;
+}
+
 .moderation-back-button {
   width: auto;
   margin-bottom: 16px;
@@ -8614,5 +8762,17 @@ body.retro-keyboard-open textarea:read-only {
 
   .moderation-inbox-column.handled {
     margin-top: 6px;
+  }
+}
+
+@media (max-width: 620px) {
+  .admin-tab {
+    flex: 1 1 auto;
+    padding: 9px 7px;
+    font-size: 0.68rem;
+  }
+
+  .admin-pagination {
+    gap: 8px;
   }
 }

@@ -427,7 +427,15 @@ try {
     body: { usernames: ["bob_chat", "charlie_chat"] },
   });
   assert.equal(groupResponse.status, 201);
-  assert.equal((await groupResponse.json()).conversation.members.length, 3);
+  const groupConversation = (await groupResponse.json()).conversation;
+  assert.equal(groupConversation.members.length, 3);
+  const groupMessageResponse = await api("/api/friend-chats/messages", {
+    method: "POST",
+    cookie: charlieCookie,
+    body: { conversationId: groupConversation.id, message: "Unreported group message" },
+  });
+  assert.equal(groupMessageResponse.status, 201);
+  const groupMessage = (await groupMessageResponse.json()).message;
   assert.equal((await api("/api/friend-chats", {
     method: "POST",
     cookie: aliceCookie,
@@ -533,6 +541,82 @@ try {
   assert.equal(inbox.reports.length, 3);
   assert.ok(inbox.reports.some((report) => report.id === playerReportData.reportId));
   assert.ok(inbox.reports.some((report) => report.id === issueReportData.reportId));
+
+  assert.equal((await api("/api/moderation/messages", {
+    method: "POST", body: { channel: "direct" },
+  })).status, 403, "Private chats must not be public.");
+  assert.equal((await api("/api/moderation/accounts", {
+    method: "POST", body: {},
+  })).status, 403);
+  assert.equal((await api("/api/moderation/session", {
+    method: "POST", body: { password: "wrong-password" },
+  })).status, 401);
+  const adminSession = await api("/api/moderation/session", {
+    method: "POST", body: { password: "test-moderation-password" },
+  });
+  assert.equal(adminSession.status, 200);
+  const { token, expiresAt } = await adminSession.json();
+  assert.ok(expiresAt > Date.now());
+  const directMessages = await (await api("/api/moderation/messages", {
+    method: "POST", body: { token, channel: "direct", status: "live" },
+  })).json();
+  assert.equal(directMessages.total, 1);
+  assert.equal(directMessages.messages[0].body, "Private hello, Alice!");
+  const groupMessages = await (await api("/api/moderation/messages", {
+    method: "POST", body: { token, channel: "group", status: "live" },
+  })).json();
+  assert.equal(groupMessages.total, 1);
+  assert.equal(groupMessages.messages[0].body, "Unreported group message");
+  const publicMessages = await (await api("/api/moderation/messages", {
+    method: "POST", body: { token, channel: "public", status: "deleted" },
+  })).json();
+  assert.equal(publicMessages.total, 1);
+  assert.equal(publicMessages.messages[0].body, "Great run, Bob!");
+  const accountSearch = await (await api("/api/moderation/accounts", {
+    method: "POST", body: { token, query: "charlie" },
+  })).json();
+  assert.equal(accountSearch.total, 1);
+  assert.equal(accountSearch.users[0].tag, "charlie_chat");
+  assert.equal((await api("/api/moderation/direct-action", {
+    method: "POST", body: { action: "remove-message", messageId: privateMessage.id, password: "wrong-password" },
+  })).status, 401);
+  assert.equal((await api("/api/moderation/direct-action", {
+    method: "POST", body: { action: "remove-message", messageId: privateMessage.id, password: "test-moderation-password" },
+  })).status, 200);
+  assert.equal((await api("/api/moderation/direct-action", {
+    method: "POST", body: { action: "remove-message", messageId: groupMessage.id, password: "test-moderation-password" },
+  })).status, 200, "Unreported group posts must be removable directly.");
+  const deletedDirect = await (await api("/api/moderation/messages", {
+    method: "POST", body: { token, channel: "direct", status: "deleted" },
+  })).json();
+  assert.equal(deletedDirect.total, 1);
+  assert.equal(deletedDirect.messages[0].body, "Private hello, Alice!");
+  const deletedGroup = await (await api("/api/moderation/messages", {
+    method: "POST", body: { token, channel: "group", status: "deleted" },
+  })).json();
+  assert.equal(deletedGroup.total, 1);
+  assert.equal(deletedGroup.messages[0].body, "Unreported group message");
+  assert.equal((await (await api(`/api/friend-chats/messages?conversationId=${groupConversation.id}`, {
+    cookie: aliceCookie,
+  })).json()).messages.length, 0);
+  assert.equal((await (await api(`/api/friend-chats/messages?conversationId=${directConversation.id}`, {
+    cookie: bobCookie,
+  })).json()).messages.length, 0);
+  assert.equal((await api("/api/moderation/direct-action", {
+    method: "POST", body: { action: "ban-account", userId: accountSearch.users[0].id, password: "test-moderation-password" },
+  })).status, 200);
+  assert.equal((await api("/api/auth/session", { cookie: charlieCookie })).status, 200);
+  assert.deepEqual(await (await api("/api/auth/session", { cookie: charlieCookie })).json(), { authenticated: false });
+  assert.equal((await api("/api/moderation/direct-action", {
+    method: "POST", body: { action: "ban-account", userId: accountSearch.users[0].id, password: "test-moderation-password" },
+  })).status, 409);
+  const bannedSearch = await (await api("/api/moderation/accounts", {
+    method: "POST", body: { token, query: "charlie" },
+  })).json();
+  assert.equal(bannedSearch.users[0].banned, true);
+  assert.equal((await api("/api/moderation/messages", {
+    method: "POST", body: { token: "not-a-session", channel: "direct" },
+  })).status, 403);
 
   for (let index = 0; index < 6; index += 1) {
     assert.equal((await api("/api/chat", {
