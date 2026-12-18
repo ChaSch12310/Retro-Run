@@ -119,6 +119,33 @@ const PARITY_FIELD_THEMES = {
   "winter-solstice-star-quest": { surface: ["#203454", "#192b49"], edge: "#101d3b", detail: "#f3d66b", decor: "stars" },
 };
 
+const PARITY_CITY_SCENES = [
+  { roof: "#466581", alternate: "#58728a", trim: "#dcecf2", window: "#e8c96a", street: "#173852" },
+  { roof: "#745665", alternate: "#886d74", trim: "#e4e8e3", window: "#f0cf75", street: "#294560" },
+  { roof: "#64738b", alternate: "#7d8495", trim: "#f3e8dc", window: "#e9c17e", street: "#25425d" },
+  { roof: "#435e77", alternate: "#526f87", trim: "#e5edf2", window: "#e54c56", street: "#183750" },
+];
+
+const PARITY_STAGE_SURFACES = {
+  "menorah-light-quest": [["#b99a68", "#aa8959"], ["#ab8555", "#9d784c"], ["#bd9f70", "#ae9063"], ["#a8845f", "#97734f"]],
+  "seven-principles-journey": [["#a77446", "#98663d"], ["#966b4a", "#875d40"], ["#aa824d", "#9a7444"], ["#9d704d", "#8d6244"]],
+  "pumpkin-panic": [["#44364d", "#392d44"], ["#394055", "#30374c"], ["#4b344d", "#402b42"], ["#30283d", "#292236"]],
+  "turkey-trot-trouble": [["#725246", "#67483d"], ["#80604c", "#735442"], ["#5e5a60", "#535158"], ["#83554c", "#74473f"]],
+  "midnight-rush": [["#334252", "#293746"], ["#263d54", "#1f344b"], ["#3c365b", "#312e50"], ["#2a3854", "#22304a"]],
+  "firework-flyer": [["#173662", "#102b53"], ["#154b6b", "#103e5e"], ["#165269", "#10445a"], ["#292c61", "#212557"]],
+  "upside-down-arcade": [["#b68d3c", "#9e7434"], ["#568d88", "#4b7e7a"], ["#b06185", "#9e5276"], ["#5d507f", "#514572"]],
+};
+
+const PARITY_ROUTE_COPY = {
+  "sleigh-bell-sprint": { action: "steer Santa over rooftops and past police helicopters", hazards: "Police Helis", goal: "Fly 50 yards above the city, then land on the target roof." },
+  "menorah-light-quest": { action: "carry the menorah through ancient streets", hazards: "Greek Soldiers", goal: "Cross 50 yards of the old city, then light the menorah." },
+  "seven-principles-journey": { action: "cross the community route and dodge barriers", hazards: "Barriers", goal: "Travel 50 yards through the neighborhood, then join the community circle." },
+  "pumpkin-panic": { action: "dodge ghosts, monsters, and rolling pumpkins", hazards: "Haunted Hazards", goal: "Escape 50 yards of haunted streets, then seal the gate." },
+  "turkey-trot-trouble": { action: "guide the turkey through the parade and past chefs", hazards: "Chefs", goal: "Cross 50 yards of the parade route, then hop onto the float." },
+  "midnight-rush": { action: "weave through city traffic before midnight", hazards: "City Traffic", goal: "Race 50 yards across the city, then reach the clock tower." },
+  "firework-flyer": { action: "pilot between fireworks above the waterfront", hazards: "Fireworks", goal: "Fly 50 yards through the show, then join the star formation." },
+};
+
 const parityProfileId = globalThis.RETRO_RUN_SEASONAL_PROFILE || "standard";
 const parityProfileGames = (SEASONAL_PROFILES[parityProfileId] || [])
   .map((gameId) => SEASONAL_GAMES.find((game) => game.id === gameId))
@@ -225,10 +252,11 @@ function paritySetOverlay(title, text, buttonText, kicker, action) {
 
 function paritySyncHud() {
   if (!parityGame) return;
+  const route = PARITY_ROUTE_COPY[parityGame.id];
   const distance = parityDistanceRun();
   const total = parityProgressScore();
   paritySeasonBestValue = Math.max(paritySeasonBestValue, total);
-  parityOpponent.textContent = parityGame.obstacle;
+  parityOpponent.textContent = route?.hazards || parityGame.obstacle;
   parityStage.textContent = parityStageName();
   parityGameNumber.textContent = `${parityLevel + 1} / ${PARITY_LEVELS}`;
   parityDistanceLabel.textContent = parityIsAprilFoolsMode() ? "Pranksters Hit" : "Yards";
@@ -243,13 +271,13 @@ function paritySyncHud() {
   parityAttempts.textContent = parityAttemptsCount;
   parityKeyboardInstructions.textContent = parityIsAprilFoolsMode()
     ? "Use `WASD` or the arrow keys to move through rows and tag moving pranksters."
-    : "Use `WASD` or the arrow keys to move up the field and dodge obstacles.";
+    : `Use WASD or the arrow keys to ${route?.action || "move up the route and dodge obstacles"}.`;
   parityTouchInstructions.textContent = parityIsAprilFoolsMode()
     ? "Swipe anywhere on the screen to move through rows and tag moving pranksters."
-    : "Swipe anywhere on the screen to move up the field and dodge obstacles.";
+    : `Swipe anywhere on the screen to ${route?.action || "move up the route and dodge obstacles"}.`;
   parityInstructions.textContent = parityIsAprilFoolsMode()
     ? "Hit 50 pranksters to win. Reaching the finish or staying in one enemy lane for 5 seconds loses."
-    : `Reach 50 yards against ${parityGame.obstacle.toLowerCase()}, then complete ${parityFinale().title}.`;
+    : route?.goal || `Reach 50 yards against ${parityGame.obstacle.toLowerCase()}, then complete ${parityFinale().title}.`;
   if (total > parityStoredBest()) localStorage.setItem(parityBestKey(), String(total));
 }
 
@@ -277,6 +305,8 @@ function parityOpenGame(gameId) {
   parityScreen.hidden = false;
   parityScreen.style.setProperty("--seasonal-accent", game.accent);
   parityScreen.style.setProperty("--seasonal-secondary", game.secondary);
+  parityScreen.style.setProperty("--seasonal-sky", game.sky);
+  parityScreen.style.setProperty("--seasonal-ground", game.ground);
   document.documentElement.style.setProperty("--team-accent", game.accent);
   document.documentElement.style.setProperty("--team-primary", game.accent);
   document.documentElement.style.setProperty("--team-secondary", game.secondary);
@@ -316,17 +346,19 @@ function parityCreateObstacles() {
   for (let row = PARITY_START_ROW + 1; row < PARITY_START_ROW + PARITY_DISTANCE; row += 1) {
     if (parityIsSafeRow(row)) continue;
     const direction = (row + parityLevel) % 2 === 0 ? 1 : -1;
-    const spacing = 178 + Math.floor(paritySeed(row, 2) * 34);
-    const count = 4;
+    const isFlightLane = parityGame.id === "sleigh-bell-sprint";
+    const spacing = (isFlightLane ? 194 : 178) + Math.floor(paritySeed(row, 2) * 34);
+    const count = isFlightLane ? 3 : 4;
     for (let index = 0; index < count; index += 1) {
+      const variant = (row + index) % 3;
       parityObjects.push({
         row,
         direction,
-        speed: 58 + (row % 5) * 5 + parityLevel * 3,
+        speed: (isFlightLane ? 54 : 58) + (row % 5) * 5 + parityLevel * 3 + variant * 2,
         x: index * spacing - spacing + paritySeed(row, 4) * 90,
-        width: parityGame.id === "sleigh-bell-sprint" ? 72 : 54 + (index % 2) * 8,
+        width: isFlightLane ? 76 : parityGame.id === "firework-flyer" ? 48 : 54 + (index % 2) * 8,
         height: 30,
-        variant: (row + index) % 3,
+        variant,
       });
     }
   }
@@ -786,12 +818,107 @@ function parityDrawFinaleActor(x, y) {
   }
 }
 
+function parityDrawHolidayFinaleBackdrop() {
+  const id = parityGame.id;
+  if (id === "sleigh-bell-sprint") {
+    const city = PARITY_CITY_SCENES[parityLevel];
+    for (let x = 8; x < 480; x += 42) {
+      const height = 18 + ((x / 42 + parityLevel) % 3) * 9;
+      parityFinaleRect(x, 88 - height, 34, height, city.street);
+      parityFinaleRect(x + 5, 88 - height + 7, 5, 5, city.window);
+      parityFinaleRect(x + 18, 88 - height + 12, 5, 5, city.window);
+    }
+    parityDrawCityLandmark(parityFinaleRect, parityLevel, 420, 108, 1.1);
+    parityFinaleRect(0, 104, 480, 46, "#293d53");
+    for (let x = 12; x < 480; x += 72) {
+      parityFinaleRect(x, 108, 57, 30, city.roof);
+      parityFinaleRect(x, 106, 57, 4, city.trim);
+    }
+    for (let x = 36; x < 475; x += 61) parityFinaleRect(x, 34 + (x % 4) * 7, 3, 3, "#e6f3f5");
+  } else if (id === "menorah-light-quest") {
+    for (let x = 0; x < 480; x += 58) {
+      parityFinaleRect(x, 56 + (x % 3) * 5, 47, 48, "#8d6f4f");
+      parityFinaleRect(x + 6, 63, 11, 20, "#4f3d31");
+      parityFinaleRect(x + 27, 64, 10, 12, "#e8c371");
+      parityFinaleRect(x, 53 + (x % 3) * 5, 47, 4, "#d5bc8d");
+    }
+    parityFinaleRect(0, 102, 480, 48, "#b99a68");
+    for (let x = 8; x < 480; x += 52) parityFinaleRect(x, 118, 36, 2, "#927651");
+  } else if (id === "seven-principles-journey") {
+    for (let x = 15; x < 480; x += 82) {
+      parityFinaleRect(x, 59, 65, 45, "#784b38");
+      parityFinaleRect(x + 10, 70, 16, 18, "#e8b768");
+      parityFinaleRect(x + 39, 68, 15, 22, "#4ca45b");
+    }
+    for (let x = 16; x < 480; x += 26) parityFinaleRect(x, 31 + (x % 3) * 4, 14, 8, ["#d64035", "#191919", "#4ca45b"][Math.floor(x / 26) % 3]);
+  } else if (id === "pumpkin-panic") {
+    parityFinaleRect(380, 28, 41, 41, "#f3d993");
+    for (let x = 0; x < 480; x += 66) {
+      parityFinaleRect(x + 4, 65, 50, 42, "#241c32");
+      parityFinaleRect(x + 13, 55, 30, 12, "#241c32");
+      parityFinaleRect(x + 19, 75, 6, 8, "#f4a953");
+      parityFinaleRect(x + 34, 78, 6, 8, "#f4a953");
+    }
+    parityFinaleRect(0, 105, 480, 45, "#392d44");
+    for (let x = 9; x < 480; x += 38) {
+      parityFinaleRect(x, 112, 3, 17, "#191629");
+      parityFinaleRect(x - 5, 112, 13, 3, "#191629");
+    }
+  } else if (id === "turkey-trot-trouble") {
+    for (let x = 0; x < 480; x += 60) {
+      parityFinaleRect(x + 4, 70, 50, 22, x % 120 ? "#a4654e" : "#83546a");
+      parityFinaleRect(x + 12, 75, 7, 7, "#f1b84b");
+      parityFinaleRect(x + 35, 75, 7, 7, "#f1b84b");
+      parityFinaleRect(x + 27, 41 + (x % 3) * 7, 11, 18, ["#e55279", "#4e8fe6", "#4ca45b"][Math.floor(x / 60) % 3]);
+      parityFinaleRect(x + 31, 60, 2, 15, "#f6f3de");
+    }
+    for (let x = 10; x < 480; x += 22) parityFinaleRect(x, 95, 9, 11, x % 44 ? "#e8c29e" : "#7d4c36");
+  } else if (id === "midnight-rush") {
+    for (let x = 3; x < 480; x += 49) {
+      const height = 24 + (x % 4) * 9;
+      parityFinaleRect(x, 92 - height, 39, height, "#202d4b");
+      parityFinaleRect(x + 6, 92 - height + 8, 20, 5, x % 2 ? "#54c7e8" : "#e95679");
+      parityFinaleRect(x + 8, 83, 5, 5, "#f4d35e");
+    }
+    for (let x = 15; x < 480; x += 61) parityFinaleRect(x, 25 + (x % 3) * 8, 4, 4, "#f4d35e");
+  } else if (id === "firework-flyer") {
+    for (let x = 4; x < 480; x += 37) {
+      parityFinaleRect(x, 38 + (x % 3) * 12, 3, 3, "#f3f0df");
+      parityFinaleRect(x + 9, 30 + (x % 4) * 8, 4, 4, x % 2 ? "#ef4b4b" : "#f3cf58");
+    }
+    parityFinaleRect(0, 94, 480, 56, "#183864");
+    if (parityLevel === 0) {
+      parityFinaleRect(370, 63, 73, 40, "#d8e0e5");
+      parityFinaleRect(380, 53, 53, 13, "#f3f0df");
+      parityFinaleRect(397, 45, 19, 10, "#f3f0df");
+    } else if (parityLevel === 2) {
+      parityFinaleRect(406, 48, 12, 47, "#d4d9cb");
+      parityFinaleRect(403, 37, 18, 15, "#d4d9cb");
+      parityFinaleRect(400, 30, 6, 13, "#d4d9cb");
+      parityFinaleRect(398, 24, 10, 7, "#f3cf58");
+    } else {
+      for (let x = 365; x < 460; x += 24) parityFinaleRect(x, 72 - (x % 3) * 9, 18, 30, "#263b60");
+    }
+    parityFinaleRect(0, 107, 480, 3, "#5fc7df");
+  } else if (id === "upside-down-arcade") {
+    for (let x = 0; x < 480; x += 68) {
+      parityFinaleRect(x + 6, 52, 53, 46, x % 136 ? "#b68d3c" : "#5b3d8a");
+      parityFinaleRect(x + 12, 61, 13, 12, "#56d7c9");
+      parityFinaleRect(x + 34, 70, 13, 12, "#f05ab5");
+      parityFinaleRect(x + 25, 43, 12, 7, "#f6f3de");
+    }
+    parityFinaleRect(0, 95, 480, 9, "#56d7c9");
+    parityFinaleRect(0, 105, 480, 7, "#f05ab5");
+  }
+}
+
 function parityDrawFinaleBackdrop() {
   const context = parityChallengeContext;
   context.clearRect(0, 0, 480, 150);
   context.imageSmoothingEnabled = false;
   parityFinaleRect(0, 0, 480, 88, parityGame.sky);
   parityFinaleRect(0, 88, 480, 62, parityGame.ground);
+  parityDrawHolidayFinaleBackdrop();
   for (let x = 0; x < 480; x += 48) parityFinaleRect(x, 86, 30, 3, "rgba(246,243,222,0.28)");
   parityFinaleText(parityStageName(), 10, 16, parityGame.secondary);
   parityFinaleText(parityFinale().target, 470, 16, "#f6f3de", "right");
@@ -802,7 +929,6 @@ function parityDrawFinaleTarget() {
   const accent = parityGame.accent;
   const secondary = parityGame.secondary;
   if (id === "sleigh-bell-sprint") {
-    for (let x = 15; x < 465; x += 45) parityFinaleRect(x, 55 + (x % 90 ? 14 : 0), 34, 42, "#25374a");
     parityChallengeContext.fillStyle = "#f4f0d9";
     parityChallengeContext.beginPath();
     parityChallengeContext.moveTo(130, 100);
@@ -812,13 +938,32 @@ function parityDrawFinaleTarget() {
     parityFinaleRect(145, 96, 190, 42, "#9b3a34");
     parityFinaleRect(270, 43, 24, 42, "#7b332c");
     parityFinaleRect(266, 39, 32, 7, "#f4f0d9");
+    parityFinaleRect(160, 106, 24, 22, "#2f4c66");
+    parityFinaleRect(167, 111, 10, 11, "#e8c96a");
+    parityFinaleRect(303, 105, 20, 22, "#2f4c66");
+    parityFinaleRect(309, 110, 8, 11, "#e8c96a");
+    if (parityLevel === 0) {
+      parityFinaleRect(199, 68, 12, 21, "#445a69");
+      parityFinaleRect(197, 64, 16, 5, "#f4f0d9");
+    } else if (parityLevel === 1) {
+      parityFinaleRect(183, 67, 16, 21, "#754942");
+      parityFinaleRect(181, 63, 20, 5, "#f4f0d9");
+      parityFinaleRect(214, 75, 13, 14, "#754942");
+    } else if (parityLevel === 2) {
+      parityFinaleRect(197, 76, 20, 14, "#556d84");
+      parityFinaleRect(199, 80, 16, 9, "#e8c96a");
+      parityFinaleRect(193, 73, 28, 4, "#f4f0d9");
+    } else {
+      parityFinaleRect(190, 77, 29, 12, "#2e5e77");
+      parityFinaleRect(193, 80, 23, 5, "#e54c56");
+      parityFinaleRect(198, 85, 13, 3, "#f4f0d9");
+    }
   } else if (id === "menorah-light-quest") {
     parityFinaleRect(236, 48, 8, 70, secondary);
     parityFinaleRect(188, 111, 104, 8, secondary);
     for (let index = 0; index < 9; index += 1) {
       const height = index === 4 ? 66 : 50 - Math.abs(4 - index) * 4;
       parityFinaleRect(192 + index * 12, 111 - height, 5, height, "#f6f3de");
-      parityFinaleRect(192 + index * 12, 107 - height, 5, 5, "#f29d38");
     }
   } else if (id === "seven-principles-journey") {
     const people = [[205, 53], [240, 42], [275, 53], [290, 88], [190, 88], [215, 112]];
@@ -985,6 +1130,48 @@ function parityDrawFinaleTarget() {
   }
 }
 
+function parityDrawHolidayResultEffects(progress) {
+  if (!parityChallengeMade) return;
+  const id = parityGame.id;
+  if (id === "menorah-light-quest") {
+    const lit = Math.min(9, Math.ceil(progress * 9));
+    for (let index = 0; index < lit; index += 1) {
+      const height = index === 4 ? 66 : 50 - Math.abs(4 - index) * 4;
+      parityFinaleRect(192 + index * 12, 107 - height, 5, 7, "#f29d38");
+      parityFinaleRect(193 + index * 12, 109 - height, 3, 3, "#ffe078");
+    }
+  } else if (id === "seven-principles-journey") {
+    for (let index = 0; index < 7; index += 1) {
+      const x = 170 + index * 23;
+      parityFinaleRect(x, 27 + Math.sin(progress * 12 + index) * 6, 7, 7, ["#d64035", "#4ca45b", "#f3cf58"][index % 3]);
+    }
+  } else if (id === "pumpkin-panic") {
+    parityFinaleRect(204 + progress * 32, 57, 6, 70, "#9ed35a");
+    parityFinaleRect(270 - progress * 32, 57, 6, 70, "#9ed35a");
+    parityFinaleRect(228, 86, 24, 20, "#f3cf58");
+  } else if (id === "turkey-trot-trouble") {
+    for (let index = 0; index < 16; index += 1) {
+      const x = 75 + index * 22;
+      const y = 33 + ((index * 17 + progress * 80) % 70);
+      parityFinaleRect(x, y, 5, 5, ["#f1b84b", "#4e8fe6", "#e55279"][index % 3]);
+    }
+  } else if (id === "midnight-rush") {
+    parityFinaleRect(234, 20 + progress * 29, 12, 12, "#f4d35e");
+    parityFinaleRect(237, 23 + progress * 29, 6, 6, "#f6f3de");
+    for (let index = 0; index < 8; index += 1) {
+      const angle = index * Math.PI / 4;
+      const radius = 8 + progress * 22;
+      parityFinaleRect(240 + Math.cos(angle) * radius, 40 + Math.sin(angle) * radius, 4, 4, index % 2 ? "#54c7e8" : "#f4d35e");
+    }
+  } else if (id === "firework-flyer") {
+    for (let index = 0; index < 12; index += 1) {
+      const angle = index * Math.PI / 6;
+      const radius = 6 + progress * 30;
+      parityFinaleRect(240 + Math.cos(angle) * radius, 65 + Math.sin(angle) * radius, 5, 5, ["#f3f0df", "#ef4b4b", "#f3cf58"][index % 3]);
+    }
+  }
+}
+
 function parityDrawFinaleScene(time = performance.now()) {
   if (!parityChallengeContext || parityState !== "challenge") return;
   parityDrawFinaleBackdrop();
@@ -994,9 +1181,10 @@ function parityDrawFinaleScene(time = performance.now()) {
   const eased = 1 - (1 - flight) ** 3;
   let x = 240 + parityChallengeAim * 1.35 * eased;
   let y = 145 - eased * 70 - Math.sin(flight * Math.PI) * 38;
+  let resultProgress = 0;
   if (parityChallengePhase === "result") {
     const resultDuration = parityGame.id === "sleigh-bell-sprint" && parityChallengeMade ? 2600 : 1200;
-    const resultProgress = Math.max(0, Math.min(1, (time - parityChallengeResultAt) / resultDuration));
+    resultProgress = Math.max(0, Math.min(1, (time - parityChallengeResultAt) / resultDuration));
     if (parityChallengeMade) {
       x += (240 - x) * resultProgress;
       if (parityGame.id === "sleigh-bell-sprint") {
@@ -1039,6 +1227,7 @@ function parityDrawFinaleScene(time = performance.now()) {
       y += 95 * resultProgress * resultProgress;
     }
   }
+  if (parityChallengePhase === "result") parityDrawHolidayResultEffects(resultProgress);
   parityDrawFinaleActor(x, y);
 }
 
@@ -1053,9 +1242,149 @@ function parityObstacleColors() {
   return palettes[parityLevel];
 }
 
+function parityDrawCityLandmark(rect, city, x, baseY, scale = 1) {
+  const draw = (dx, dy, width, height, color) => rect(x + dx * scale, baseY + dy * scale, width * scale, height * scale, color);
+  const stone = ["#b9c8d0", "#d6bd9e", "#e8c8a9", "#e3e9e9"][city];
+  const shade = ["#7895aa", "#a38b7c", "#bc9b8b", "#aab6c6"][city];
+  if (city === 0) {
+    draw(-22, -30, 44, 30, stone);
+    draw(-16, -47, 32, 17, stone);
+    draw(-10, -59, 20, 12, stone);
+    draw(-2, -70, 4, 11, "#f3cf58");
+    for (let dx = -15; dx <= 13; dx += 9) draw(dx, -24, 4, 17, shade);
+  } else if (city === 1) {
+    draw(-14, -58, 28, 58, stone);
+    draw(-17, -63, 34, 7, shade);
+    draw(-10, -70, 20, 7, stone);
+    draw(-2, -77, 4, 8, "#f3cf58");
+    draw(-10, -51, 20, 20, "#27384d");
+    draw(-7, -48, 14, 14, "#f0cf75");
+    draw(-1, -46, 2, 10, "#27384d");
+    draw(0, -41, 5, 2, "#27384d");
+  } else if (city === 2) {
+    draw(-23, -6, 46, 6, shade);
+    draw(-18, -23, 36, 5, shade);
+    draw(-12, -40, 24, 5, shade);
+    draw(-6, -60, 12, 5, stone);
+    draw(-2, -75, 4, 15, stone);
+    for (let i = 0; i < 5; i += 1) {
+      draw(-18 + i * 4, -22 - i * 10, 4, 18, stone);
+      draw(14 - i * 4, -22 - i * 10, 4, 18, stone);
+    }
+  } else {
+    draw(-22, -5, 44, 5, stone);
+    draw(-18, -17, 36, 6, "#d94c45");
+    draw(-13, -33, 26, 6, stone);
+    draw(-9, -49, 18, 7, "#d94c45");
+    draw(-5, -65, 10, 8, stone);
+    draw(-2, -78, 4, 13, "#f3cf58");
+    draw(-13, -31, 5, 14, "#d94c45");
+    draw(8, -31, 5, 14, "#d94c45");
+    draw(-9, -47, 4, 14, stone);
+    draw(5, -47, 4, 14, stone);
+  }
+}
+
+function parityDrawChristmasRoofs(row, top, fieldLeft, fieldRight) {
+  const city = PARITY_CITY_SCENES[parityLevel];
+  parityRect(fieldLeft, top, fieldRight - fieldLeft, PARITY_ROW_HEIGHT, city.street);
+  for (let column = 0, x = fieldLeft + 7; x < fieldRight - 12; column += 1, x += 91) {
+    const width = Math.min(82, fieldRight - x - 5);
+    const y = top + 7 + ((row + column) % 2) * 2;
+    const roof = (row + column + parityLevel) % 2 ? city.roof : city.alternate;
+    parityRect(x + 3, y + 4, width, 44, "#0c253c");
+    parityRect(x, y, width, 44, city.trim);
+    parityRect(x + 4, y + 4, width - 8, 36, roof);
+    if ((row + column) % 3 === 0) {
+      parityRect(x + 11, y + 10, 22, 18, "#2c455b");
+      parityRect(x + 13, y + 12, 18, 14, city.window);
+      parityRect(x + width - 24, y + 14, 13, 13, "#32495b");
+      parityRect(x + width - 21, y + 17, 7, 7, city.trim);
+    } else {
+      parityRect(x + width / 2 - 2, y + 4, 4, 35, city.trim);
+      parityRect(x + 11, y + 8, 12, 10, city.window);
+      parityRect(x + width - 24, y + 24, 13, 9, city.window);
+      parityRect(x + width - 17, y + 6, 10, 10, "#714c48");
+      parityRect(x + width - 19, y + 3, 14, 4, city.trim);
+    }
+    parityRect(x + 7, y + 38, width - 14, 2, "rgba(255,255,255,0.48)");
+  }
+  if (row === PARITY_START_ROW + PARITY_DISTANCE - 1) {
+    parityDrawCityLandmark(parityRect, parityLevel, fieldRight - 76, top + 53, 0.6);
+  }
+}
+
 function parityDrawThemePattern(theme, row, top, fieldLeft, fieldRight) {
   const width = fieldRight - fieldLeft;
-  if (["skyline", "stars"].includes(theme.decor)) {
+  if (parityGame.id === "turkey-trot-trouble") {
+    parityRect(fieldLeft + 4, top + 6, width - 8, 2, "rgba(246,243,222,0.3)");
+    for (let x = fieldLeft + 30 + (row % 2) * 24; x < fieldRight - 10; x += 86) {
+      parityRect(x, top + 36, 43, 3, "rgba(246,243,222,0.4)");
+      parityRect(x + 9, top + 39, 25, 2, "rgba(246,243,222,0.16)");
+    }
+    if (row % 6 === 3) {
+      for (let x = fieldLeft + 12; x < fieldRight - 10; x += 27) parityRect(x, top + 13, 14, 20, "rgba(246,243,222,0.22)");
+    }
+    for (let x = fieldLeft + 18 + (row % 3) * 15; x < fieldRight - 15; x += 121) {
+      parityRect(x, top + 16, 5, 5, "#e8a450");
+      parityRect(x + 18, top + 27, 4, 4, "#e57954");
+    }
+  } else if (parityGame.id === "seven-principles-journey") {
+    for (let x = fieldLeft + (row % 2) * 30; x < fieldRight; x += 60) {
+      parityRect(x, top + 12, 46, 3, "rgba(246,220,168,0.22)");
+      parityRect(x + 19, top + 15, 3, 33, "rgba(54,35,28,0.2)");
+      parityRect(x + 7, top + 44, 31, 2, "rgba(246,220,168,0.19)");
+    }
+    if (row % 6 === 4) {
+      for (let x = fieldLeft + 55; x < fieldRight - 18; x += 105) {
+        parityRect(x, top + 23, 38, 4, "#2e2725");
+        parityRect(x + 5, top + 15, 6, 8, "#d64035");
+        parityRect(x + 16, top + 12, 6, 11, "#181818");
+        parityRect(x + 27, top + 15, 6, 8, "#4ca45b");
+        parityRect(x + 8, top + 11, 3, 3, "#f3cf58");
+        parityRect(x + 19, top + 8, 3, 3, "#f3cf58");
+        parityRect(x + 30, top + 11, 3, 3, "#f3cf58");
+      }
+    }
+  } else if (parityGame.id === "upside-down-arcade") {
+    for (let x = fieldLeft + 17 + (row % 2) * 14; x < fieldRight - 15; x += 79) {
+      parityRect(x, top + 35, 42, 4, "rgba(23,24,43,0.28)");
+      parityRect(x + 12, top + 27, 19, 8, "rgba(23,24,43,0.24)");
+      parityRect(x + 19, top + 21, 5, 6, "rgba(23,24,43,0.24)");
+      parityRect(x + 8, top + 44, 27, 2, "rgba(246,243,222,0.25)");
+    }
+    if (row % 6 === 4) {
+      for (let x = fieldLeft + 33; x < fieldRight - 20; x += 120) {
+        parityRect(x, top + 9, 28, 22, "#5b3d8a");
+        parityRect(x + 4, top + 13, 20, 14, "#56d7c9");
+        parityRect(x + 10, top + 17, 8, 6, "#f05ab5");
+      }
+    }
+  } else if (parityGame.id === "midnight-rush") {
+    parityRect(fieldLeft, top + 8, width, 2, "rgba(246,243,222,0.18)");
+    for (let x = fieldLeft + 18 + (row % 2) * 26; x < fieldRight - 15; x += 76) {
+      parityRect(x, top + 31, 27, 3, "rgba(246,243,222,0.56)");
+      parityRect(x + 6, top + 35, 15, 2, "rgba(84,199,232,0.42)");
+    }
+    if (row % 6 === 4) for (let x = fieldLeft + 12; x < fieldRight - 12; x += 24) parityRect(x, top + 13, 12, 23, "rgba(246,243,222,0.28)");
+  } else if (parityGame.id === "firework-flyer") {
+    if (row % 6 >= 3) {
+      parityRect(fieldLeft + 8, top + 40, width - 16, 13, "rgba(75,147,181,0.24)");
+      for (let x = fieldLeft + 30 + (row % 2) * 13; x < fieldRight - 25; x += 84) {
+        parityRect(x, top + 28, 42, 11, "#203d66");
+        parityRect(x + 7, top + 31, 5, 5, "#e8c96a");
+        parityRect(x + 23, top + 31, 5, 5, "#ef6c61");
+        parityRect(x + 3, top + 50, 36, 2, "rgba(124,206,227,0.54)");
+      }
+    }
+    for (let x = fieldLeft + 25 + (row % 3) * 11; x < fieldRight - 15; x += 96) {
+      parityRect(x, top + 19, 4, 4, "#f3f0df");
+      parityRect(x - 8, top + 27, 4, 4, parityGame.secondary);
+      parityRect(x + 12, top + 29, 4, 4, parityGame.accent);
+      parityRect(x + 2, top + 12, 2, 7, "rgba(246,243,222,0.45)");
+    }
+    parityRect(fieldLeft + 12, top + 49, width - 24, 2, "rgba(95,199,223,0.35)");
+  } else if (["skyline", "stars"].includes(theme.decor)) {
     for (let x = fieldLeft + 20 + (row % 3) * 16; x < fieldRight - 10; x += 92) parityRect(x, top + 16, 4, 4, theme.detail);
   } else if (theme.decor === "snow") {
     for (let x = fieldLeft + 18 + (row % 2) * 28; x < fieldRight - 18; x += 72) {
@@ -1080,8 +1409,12 @@ function parityDrawThemePattern(theme, row, top, fieldLeft, fieldRight) {
     }
   } else if (theme.decor === "haunted") {
     for (let x = fieldLeft + 26 + (row % 2) * 40; x < fieldRight - 16; x += 108) {
-      parityRect(x, top + 19, 12, 12, "#6c6375");
-      parityRect(x + 3, top + 15, 6, 5, "#6c6375");
+      parityRect(x, top + 20, 20, 17, "#251d31");
+      parityRect(x + 4, top + 14, 12, 8, "#251d31");
+      parityRect(x + 6, top + 23, 4, 5, "#f4a953");
+      parityRect(x + 13, top + 23, 4, 5, "#f4a953");
+      parityRect(x + 24, top + 22, 5, 15, "#71647b");
+      parityRect(x + 22, top + 20, 9, 4, "#8b7f93");
     }
   } else if (theme.decor === "arcade") {
     for (let x = fieldLeft + 16; x < fieldRight; x += 42) parityRect(x, top + (x % 84 ? 39 : 15), 18, 4, x % 84 ? parityGame.accent : theme.detail);
@@ -1093,6 +1426,11 @@ function parityDrawThemePattern(theme, row, top, fieldLeft, fieldRight) {
     for (let x = fieldLeft + (row % 2) * 24; x < fieldRight; x += 56) {
       parityRect(x, top + 7, 42, 3, "rgba(78,55,36,0.25)");
       parityRect(x + 18, top + 10, 3, 22, "rgba(78,55,36,0.2)");
+      parityRect(x + 6, top + 34, 29, 2, "rgba(246,243,222,0.22)");
+    }
+    if (row % 3 === 0) {
+      parityRect(fieldLeft + 28, top + 39, 8, 8, "#4e8fe6");
+      parityRect(fieldLeft + 30, top + 36, 4, 4, "#f2d36b");
     }
   }
   parityRect(fieldLeft, top, width, 2, "rgba(246,243,222,0.18)");
@@ -1102,14 +1440,62 @@ function parityDrawThemeEdges(theme, fieldLeft, fieldRight) {
   parityRect(0, 0, fieldLeft, PARITY_HEIGHT, theme.edge);
   parityRect(fieldRight, 0, PARITY_WIDTH - fieldRight, PARITY_HEIGHT, theme.edge);
   for (let y = 8; y < PARITY_HEIGHT; y += 34) {
-    if (theme.decor === "skyline") {
+    if (parityGame.id === "sleigh-bell-sprint") {
+      const city = PARITY_CITY_SCENES[parityLevel];
+      parityRect(4, y + 4, 30, 27, city.roof);
+      parityRect(fieldRight + 4, y + 4, 30, 27, city.alternate);
+      parityRect(4, y + 2, 30, 4, city.trim);
+      parityRect(fieldRight + 4, y + 2, 30, 4, city.trim);
+      parityRect(10, y + 11, 6, 7, city.window);
+      parityRect(22, y + 11, 6, 7, city.window);
+      parityRect(fieldRight + 10, y + 11, 6, 7, city.window);
+      parityRect(fieldRight + 22, y + 11, 6, 7, city.window);
+    } else if (parityGame.id === "midnight-rush") {
+      parityRect(3, y + 2, 31, 27, y % 68 ? "#22395c" : "#3c3665");
+      parityRect(fieldRight + 4, y + 2, 31, 27, y % 68 ? "#3c3665" : "#22395c");
+      parityRect(8, y + 7, 19, 4, parityGame.secondary);
+      parityRect(fieldRight + 9, y + 8, 18, 4, parityGame.accent);
+      parityRect(12, y + 17, 6, 8, "#55c9e5");
+      parityRect(fieldRight + 21, y + 17, 6, 8, "#e34a6d");
+    } else if (theme.decor === "skyline") {
       parityRect(5, y, 23, 25, y % 68 ? "#263b55" : "#1a2d45");
       parityRect(fieldRight + 10, y, 23, 25, y % 68 ? "#1a2d45" : "#263b55");
       parityRect(10, y + 6, 5, 5, theme.detail);
       parityRect(fieldRight + 15, y + 6, 5, 5, theme.detail);
+    } else if (parityGame.id === "firework-flyer") {
+      parityRect(4, y + 8, 31, 22, "#223e68");
+      parityRect(fieldRight + 3, y + 8, 31, 22, "#223e68");
+      parityRect(9, y + 14, 5, 5, "#e9c971");
+      parityRect(24, y + 19, 5, 5, "#ef6c61");
+      parityRect(fieldRight + 10, y + 19, 5, 5, "#e9c971");
+      parityRect(fieldRight + 23, y + 13, 5, 5, "#ef6c61");
     } else if (["stars", "haunted"].includes(theme.decor)) {
       parityRect(8 + (y % 3), y + 7, 5, 5, theme.detail);
       parityRect(fieldRight + 24 - (y % 4), y + 12, 5, 5, parityGame.secondary);
+      if (theme.decor === "haunted") {
+        parityRect(4, y + 19, 26, 8, "#4b3a58");
+        parityRect(fieldRight + 7, y + 18, 26, 9, "#4b3a58");
+        parityRect(11, y + 12, 9, 8, "#67566c");
+        parityRect(fieldRight + 18, y + 11, 9, 8, "#67566c");
+      }
+    } else if (parityGame.id === "turkey-trot-trouble") {
+      parityRect(3, y + 16, 32, 14, "#ba8057");
+      parityRect(fieldRight + 3, y + 16, 32, 14, "#ba8057");
+      parityRect(5, y + 3, 9, 11, "#e8c29e");
+      parityRect(22, y + 6, 9, 11, "#8d583e");
+      parityRect(fieldRight + 7, y + 6, 9, 11, "#8d583e");
+      parityRect(fieldRight + 23, y + 3, 9, 11, "#e8c29e");
+      parityRect(12, y + 1, 7, 7, parityGame.secondary);
+      parityRect(fieldRight + 18, y, 7, 7, parityGame.accent);
+    } else if (parityGame.id === "seven-principles-journey") {
+      parityRect(4, y + 5, 30, 24, "#69462f");
+      parityRect(fieldRight + 4, y + 5, 30, 24, "#69462f");
+      parityRect(7, y + 2, 24, 5, "#f1c76b");
+      parityRect(fieldRight + 7, y + 2, 24, 5, "#f1c76b");
+      parityRect(10, y + 13, 6, 9, "#d64035");
+      parityRect(21, y + 13, 6, 9, "#4ca45b");
+      parityRect(fieldRight + 10, y + 13, 6, 9, "#4ca45b");
+      parityRect(fieldRight + 21, y + 13, 6, 9, "#d64035");
     } else if (theme.decor === "snow") {
       parityRect(2, y + 10, 34, 16, "#f2f4e9");
       parityRect(fieldRight + 2, y + 10, 36, 16, "#f2f4e9");
@@ -1141,8 +1527,12 @@ function parityDrawThemeEdges(theme, fieldLeft, fieldRight) {
       parityRect(26, y + 12, 4, 4, "#172333");
       parityRect(fieldRight + 8, y + 12, 4, 4, "#172333");
     } else if (theme.decor === "arcade") {
-      parityRect(4, y, 30, 9, y % 68 ? parityGame.accent : theme.detail);
-      parityRect(fieldRight + 4, y, 30, 9, y % 68 ? theme.detail : parityGame.secondary);
+      parityRect(4, y + 3, 30, 25, y % 68 ? "#372a68" : "#684687");
+      parityRect(fieldRight + 4, y + 3, 30, 25, y % 68 ? "#684687" : "#372a68");
+      parityRect(8, y + 8, 21, 12, y % 68 ? parityGame.accent : theme.detail);
+      parityRect(fieldRight + 8, y + 8, 21, 12, y % 68 ? theme.detail : parityGame.secondary);
+      parityRect(12, y + 12, 13, 4, "#f6f3de");
+      parityRect(fieldRight + 12, y + 12, 13, 4, "#f6f3de");
     } else if (theme.decor === "ancient-city") {
       parityRect(2, y + 2, 34, 27, y % 68 ? "#9a784f" : "#85623f");
       parityRect(fieldRight + 2, y + 2, 36, 27, y % 68 ? "#85623f" : "#9a784f");
@@ -1165,6 +1555,7 @@ function parityDrawField() {
   const fieldLeft = 38;
   const fieldRight = PARITY_WIDTH - 38;
   const theme = PARITY_FIELD_THEMES[parityGame.id];
+  const stageSurfaces = PARITY_STAGE_SURFACES[parityGame.id]?.[parityLevel] || theme.surface;
   parityRect(0, 0, PARITY_WIDTH, PARITY_HEIGHT, theme.edge);
   const firstRow = Math.floor(parityCameraRow) - 1;
   for (let row = firstRow; row <= firstRow + PARITY_VISIBLE_ROWS + 2; row += 1) {
@@ -1172,9 +1563,13 @@ function parityDrawField() {
     const top = parityScreenY(row) - PARITY_ROW_HEIGHT / 2;
     const finishZone = row >= PARITY_START_ROW + PARITY_DISTANCE;
     const finishColor = parityIsAprilFoolsMode() ? "#c43838" : parityGame.accent;
-    parityRect(fieldLeft, top, fieldRight - fieldLeft, PARITY_ROW_HEIGHT, finishZone ? finishColor : theme.surface[row % 2]);
-    parityDrawThemePattern(theme, row, top, fieldLeft, fieldRight);
+    if (parityGame.id === "sleigh-bell-sprint") parityDrawChristmasRoofs(row, top, fieldLeft, fieldRight);
+    else {
+      parityRect(fieldLeft, top, fieldRight - fieldLeft, PARITY_ROW_HEIGHT, finishZone ? finishColor : stageSurfaces[row % 2]);
+      parityDrawThemePattern(theme, row, top, fieldLeft, fieldRight);
+    }
     if (finishZone) {
+      parityRect(fieldLeft, top + 2, fieldRight - fieldLeft, 5, finishColor);
       for (let x = fieldLeft + 8; x < fieldRight - 8; x += 32) parityRect(x, top + 8, 16, 8, parityGame.secondary);
     }
   }
@@ -1190,24 +1585,46 @@ function parityDrawObstacle(object) {
   if (y < -50 || y > PARITY_HEIGHT + 50) return;
   const colors = parityObstacleColors();
   if (parityGame.id === "sleigh-bell-sprint") {
-    const noseX = object.direction > 0 ? object.x + object.width - 18 : object.x;
-    parityRect(object.x + 8, y + 5, object.width - 24, 21, colors.body);
-    parityRect(noseX, y + 8, 18, 14, colors.glass);
-    parityRect(object.x + 18, y, 38, 4, colors.trim);
-    parityRect(object.x + 8, y - 5, object.width - 10, 3, "#dce9ef");
-    parityRect(object.x + 25, y + 4, 8, 4, object.variant % 2 ? "#ee4444" : "#55a9ef");
+    const x = object.x;
+    const rotorShift = Math.floor(parityLastFrame / 95 + object.variant) % 2 ? 4 : 0;
+    const noseX = object.direction > 0 ? x + 58 : x + 2;
+    const tailX = object.direction > 0 ? x + 3 : x + 64;
+    parityRect(x + 13, y + 24, 54, 5, "rgba(6,19,31,0.62)");
+    parityRect(tailX, y + 12, 12, 5, colors.trim);
+    parityRect(tailX + 3, y + 7, 4, 14, colors.body);
+    parityRect(x + 13, y + 6, 49, 19, "#0b1c2e");
+    parityRect(x + 16, y + 8, 43, 15, colors.body);
+    parityRect(x + 19, y + 15, 35, 3, colors.trim);
+    parityRect(noseX, y + 10, 16, 12, "#0b1c2e");
+    parityRect(noseX + 2, y + 11, 12, 9, colors.glass);
+    parityRect(x + 24, y + 2, 27, 4, colors.trim);
+    parityRect(x + 35, y - 5, 5, 8, "#dce9ef");
+    parityRect(x + 13 - rotorShift, y - 8, 52 + rotorShift * 2, 3, "#f4f0d9");
+    parityRect(x + 25, y + 25, 3, 5, colors.trim);
+    parityRect(x + 50, y + 25, 3, 5, colors.trim);
+    parityRect(x + 20, y + 29, 39, 2, "#dce9ef");
+    parityRect(x + 29, y + 8, 6, 4, rotorShift ? "#e63f42" : "#52aaf0");
+    parityRect(x + 43, y + 8, 6, 4, rotorShift ? "#52aaf0" : "#e63f42");
+    parityRect(x + 36, y + 19, 5, 3, "#f4f0d9");
     return;
   }
   if (parityGame.id === "turkey-trot-trouble" || parityGame.obstacle === "Chef") {
     const chefX = object.x + object.width / 2;
-    parityRect(chefX - 7, y + 4, 14, 10, "#edc29b");
-    parityRect(chefX - 12, y, 24, 5, "#f6f3de");
-    parityRect(chefX - 9, y - 5, 7, 7, "#f6f3de");
-    parityRect(chefX, y - 6, 8, 8, "#f6f3de");
-    parityRect(chefX - 13, y + 13, 26, 14, object.variant % 2 ? "#f6f3de" : "#dce7ed");
-    parityRect(chefX - 4, y + 16, 8, 7, "#c65d2f");
-    parityRect(chefX + 15, y + 5, 3, 23, "#6d4b31");
-    parityRect(chefX + 12, y + 3, 9, 4, "#aab6bc");
+    const coat = ["#f6f3de", "#dce7ed", "#f6e4c8"][object.variant];
+    parityRect(chefX - 15, y + 12, 30, 17, "#27384d");
+    parityRect(chefX - 13, y + 12, 26, 15, coat);
+    parityRect(chefX - 6, y + 17, 12, 10, "#c65d2f");
+    parityRect(chefX - 7, y + 3, 14, 11, "#edc29b");
+    parityRect(chefX - 11, y - 2, 22, 6, "#f6f3de");
+    parityRect(chefX - 9, y - 8, 7, 8, "#f6f3de");
+    parityRect(chefX, y - 9, 8, 9, "#f6f3de");
+    parityRect(chefX + 2, y + 7, 2, 2, "#27384d");
+    parityRect(chefX - 17, y + 14, 6, 9, "#edc29b");
+    parityRect(chefX + 11, y + 14, 6, 9, "#edc29b");
+    parityRect(chefX + 16, y + 3, 3, 24, "#6d4b31");
+    parityRect(chefX + 12, y + 2, 11, 4, object.variant === 2 ? "#f1b84b" : "#aab6bc");
+    parityRect(chefX - 9, y + 27, 6, 4, "#27384d");
+    parityRect(chefX + 3, y + 27, 6, 4, "#27384d");
     return;
   }
   if (parityGame.obstacle === "Greek Soldier") {
@@ -1265,19 +1682,44 @@ function parityDrawObstacle(object) {
     return;
   }
   if (parityGame.obstacle === "Pumpkin") {
-    parityRect(object.x + 8, y + 5, 36, 23, "#f47a28");
-    parityRect(object.x + 15, y + 2, 22, 27, "#d75d18");
-    parityRect(object.x + 24, y, 5, 6, "#4d7f38");
-    parityRect(object.x + 19, y + 11, 5, 5, "#24183d");
-    parityRect(object.x + 31, y + 11, 5, 5, "#24183d");
+    const x = object.x + object.width / 2;
+    if (object.variant === 1) {
+      parityRect(x - 15, y + 7, 30, 21, "#e2e9ed");
+      parityRect(x - 11, y + 2, 22, 7, "#f6f3de");
+      parityRect(x - 15, y + 25, 8, 5, "#f6f3de");
+      parityRect(x - 3, y + 25, 7, 5, "#f6f3de");
+      parityRect(x + 8, y + 25, 7, 5, "#f6f3de");
+      parityRect(x - 8, y + 12, 5, 7, "#24183d");
+      parityRect(x + 3, y + 12, 5, 7, "#24183d");
+      parityRect(x - 2, y + 22, 5, 3, "#8c607f");
+    } else if (object.variant === 2) {
+      parityRect(x - 18, y + 7, 36, 22, "#5b9b5d");
+      parityRect(x - 12, y + 1, 24, 8, "#79b56b");
+      parityRect(x - 20, y + 4, 9, 5, "#dce9a3");
+      parityRect(x + 11, y + 4, 9, 5, "#dce9a3");
+      parityRect(x - 11, y + 13, 6, 5, "#24183d");
+      parityRect(x + 5, y + 13, 6, 5, "#24183d");
+      parityRect(x - 6, y + 23, 12, 3, "#24183d");
+    } else {
+      parityRect(x - 20, y + 8, 40, 21, "#d75d18");
+      parityRect(x - 15, y + 3, 30, 27, "#f47a28");
+      parityRect(x - 3, y, 6, 7, "#4d7f38");
+      parityRect(x - 11, y + 13, 6, 6, "#24183d");
+      parityRect(x + 5, y + 13, 6, 6, "#24183d");
+      parityRect(x - 9, y + 23, 18, 3, "#24183d");
+    }
     return;
   }
   if (parityGame.obstacle === "Taxi") {
-    parityRect(object.x + 2, y + 11, object.width - 4, 16, "#f4d35e");
-    parityRect(object.x + 13, y + 5, object.width - 27, 10, "#54c7e8");
-    parityRect(object.x + object.width / 2 - 5, y + 1, 10, 5, "#f6f3de");
-    parityRect(object.x + 8, y + 26, 10, 4, "#101a3a");
-    parityRect(object.x + object.width - 18, y + 26, 10, 4, "#101a3a");
+    const body = ["#f4d35e", "#e9edf0", "#54c7e8"][object.variant];
+    parityRect(object.x + 2, y + 11, object.width - 4, 16, "#121e35");
+    parityRect(object.x + 5, y + 13, object.width - 10, 12, body);
+    parityRect(object.x + 14, y + 6, object.width - 28, 9, "#273b5c");
+    parityRect(object.x + 17, y + 8, object.width - 34, 5, "#8ed1e8");
+    parityRect(object.x + object.width / 2 - 5, y + 2, 10, 5, object.variant === 1 ? "#e34a6d" : "#f6f3de");
+    parityRect(object.x + 8, y + 25, 9, 5, "#101a3a");
+    parityRect(object.x + object.width - 17, y + 25, 9, 5, "#101a3a");
+    parityRect(object.direction > 0 ? object.x + object.width - 5 : object.x + 3, y + 17, 3, 5, "#f6f3de");
     return;
   }
   if (parityGame.obstacle === "Cupid") {
@@ -1312,6 +1754,19 @@ function parityDrawObstacle(object) {
   }
   if (parityGame.obstacle === "Firework") {
     const rocketX = object.x + object.width / 2;
+    if (parityGame.id === "firework-flyer") {
+      const spark = ["#f3f0df", "#f3cf58", "#e65f5f"][object.variant];
+      parityRect(rocketX - 4, y + 6, 8, 16, spark);
+      parityRect(rocketX - 2, y + 1, 4, 5, "#f3f0df");
+      parityRect(rocketX - 9, y + 17, 5, 8, parityGame.accent);
+      parityRect(rocketX + 4, y + 17, 5, 8, parityGame.accent);
+      parityRect(rocketX - 2, y + 23, 4, 7, "#f29d38");
+      const pulse = Math.floor(parityLastFrame / 160 + object.variant) % 2;
+      parityRect(rocketX - 16, y + 8 - pulse * 3, 4, 4, spark);
+      parityRect(rocketX + 12, y + 4 + pulse * 3, 4, 4, parityGame.secondary);
+      parityRect(rocketX + 15, y + 20, 3, 3, "#f3f0df");
+      return;
+    }
     parityRect(rocketX - 6, y + 3, 12, 19, parityGame.accent);
     parityRect(rocketX - 3, y, 6, 4, parityGame.secondary);
     parityRect(rocketX - 11, y + 17, 7, 9, parityGame.secondary);
@@ -1478,15 +1933,21 @@ function parityDrawPlayer() {
     return;
   }
   if (player === "sleigh") {
-    parityRect(x - 6, y + 17, 42, 10, parityGame.accent);
-    parityRect(x - 2, y + 25, 40, 4, "#f4f0d9");
-    parityRect(x + 1, y + 12, 5, 12, parityGame.secondary);
-    parityRect(x + 8, y + 8, 12, 14, "#d9473f");
-    parityRect(x + 10, y + 2, 9, 8, "#edc29b");
-    parityRect(x + 8, y, 13, 4, "#f4f0d9");
-    parityRect(x + 8, y + 18, 13, 4, "#f4f0d9");
-    parityRect(x + 22, y + 6, 11, 14, "#b88735");
-    parityRect(x + 24, y + 3, 8, 5, parityGame.secondary);
+    const floatY = y + Math.sin(parityLastFrame / 210) * 2;
+    parityRect(x - 12, floatY + 10, 8, 2, "rgba(246,243,222,0.56)");
+    parityRect(x - 16, floatY + 22, 10, 2, "rgba(246,243,222,0.38)");
+    parityRect(x - 4, floatY + 16, 39, 12, "#7e292d");
+    parityRect(x - 2, floatY + 16, 37, 8, parityGame.accent);
+    parityRect(x + 31, floatY + 12, 6, 9, parityGame.secondary);
+    parityRect(x - 1, floatY + 26, 41, 3, parityGame.secondary);
+    parityRect(x + 33, floatY + 23, 7, 6, parityGame.secondary);
+    parityRect(x + 7, floatY + 8, 14, 13, "#d9473f");
+    parityRect(x + 9, floatY + 3, 10, 8, "#edc29b");
+    parityRect(x + 7, floatY, 14, 4, "#f4f0d9");
+    parityRect(x + 11, floatY - 4, 8, 5, "#d9473f");
+    parityRect(x + 10, floatY + 10, 8, 5, "#f4f0d9");
+    parityRect(x + 22, floatY + 7, 11, 13, "#b88735");
+    parityRect(x + 25, floatY + 4, 6, 5, parityGame.secondary);
     return;
   }
   if (player === "sled") {

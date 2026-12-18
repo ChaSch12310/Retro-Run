@@ -602,7 +602,7 @@ const SEASONAL_PROFILES = {
 
 const SEASONAL_STAGE_SETS = {
   "sleigh-bell-sprint": ["New York", "London", "Paris", "Tokyo"],
-  "menorah-light-quest": ["Brooklyn", "Jerusalem", "Montreal", "Paris"],
+  "menorah-light-quest": ["Old City", "Stone Market", "Temple Steps", "Lantern Square"],
   "seven-principles-journey": ["Unity Block", "Purpose Park", "Creativity Square", "Community Hall"],
   "pumpkin-panic": ["Lantern Lane", "Ghost Town", "Monster Market", "Midnight Manor"],
   "turkey-trot-trouble": ["Main Street", "Balloon Row", "Band Boulevard", "Parade Plaza"],

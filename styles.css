@@ -7771,6 +7771,9 @@ body.seasonal-game-open .play-panel {
   align-items: center;
   padding: 14px;
   overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 36px, rgba(246, 243, 222, 0.07) 36px 39px),
+    var(--seasonal-sky, #08111b);
 }
 
 body.seasonal-game-open .seasonal-stage.play-panel {
@@ -8154,7 +8157,7 @@ body.retro-keyboard-open textarea:read-only {
 .seasonal-challenge-scene {
   background:
     repeating-linear-gradient(90deg, transparent 0 46px, rgba(246, 243, 222, 0.08) 46px 49px),
-    linear-gradient(180deg, #557fa6 0 42%, #2c6736 42% 100%);
+    linear-gradient(180deg, var(--seasonal-sky, #557fa6) 0 42%, var(--seasonal-ground, #2c6736) 42% 100%);
 }
 
 #seasonalChallengeCanvas {

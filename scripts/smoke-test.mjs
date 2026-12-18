@@ -970,7 +970,21 @@ function runParityProfile(profileId) {
   const listeners = new Map();
   const storage = new Map();
   const canvas = elements.get("seasonalCanvas");
-  const context = new Proxy({}, {
+  const draws = [];
+  const context = new Proxy({
+    fillRect(x, y, width, height) {
+      draws.push({ color: this.fillStyle, x, y, width, height });
+    },
+    beginPath() { this.pathPoints = []; },
+    moveTo(x, y) { this.pathPoints?.push([x, y]); },
+    lineTo(x, y) { this.pathPoints?.push([x, y]); },
+    closePath() { this.pathClosed = true; },
+    fill() {
+      if (this.pathPoints?.length) draws.push({ color: this.fillStyle, points: [...this.pathPoints] });
+      this.pathPoints = [];
+      this.pathClosed = false;
+    },
+  }, {
     get(target, property) {
       if (!(property in target)) target[property] = () => {};
       return target[property];
@@ -1028,6 +1042,21 @@ globalThis.__parityTest = {
   get pranksterHits() { return parityPranksterHits; },
   get laneTime() { return parityPranksterLaneTime; },
   get obstacleRows() { return [...new Set(parityObjects.map((object) => object.row))].sort((a, b) => a - b); },
+  get obstacleCount() { return parityObjects.length; },
+  get obstacleWidths() { return parityObjects.map((object) => object.width); },
+  setLevel(level) { parityLevel = level; parityResetLevelState(); },
+  drawField() { parityDrawField(); },
+  drawScene() { parityDrawScene(); },
+  drawObstacle(variant) { parityDrawObstacle({ row: 7, x: 160, width: 54, height: 30, direction: 1, variant }); },
+  drawFinaleBackdrop() { parityDrawFinaleBackdrop(); },
+  drawFinale() { parityDrawFinaleScene(1000); },
+  drawSuccessfulFinale(time) {
+    parityChallengePhase = "result";
+    parityChallengeMade = true;
+    parityChallengeFlightProgress = 1;
+    parityChallengeResultAt = 1000;
+    parityDrawFinaleScene(time);
+  },
   forceChallenge() { parityBeginChallenge(1000); },
   lockPower() { parityHandleChallengeAction(); },
   setShot(power, aim) { parityChallengePower = power; parityChallengeAim = aim; },
@@ -1056,7 +1085,7 @@ globalThis.__parityTest = {
   },
 };`;
   vm.runInContext(`${seasonalParitySource}\n${hooks}`, parityContext, { filename: "seasonal-parity.js" });
-  return { elements, frames, game: parityContext.__parityTest };
+  return { elements, frames, draws, game: parityContext.__parityTest };
 }
 
 const parityHoliday = runParityProfile("holiday-season");
@@ -1065,9 +1094,18 @@ for (const card of parityHoliday.elements.get("seasonalGameShelf").children) {
   assert.match(card.innerHTML, /seasonal-illustration/);
 }
 parityHoliday.elements.get("seasonalGameShelf").children[0].click();
+assert.equal(parityHoliday.game.obstacleCount, 48);
+assert.ok(parityHoliday.game.obstacleWidths.every((width) => width === 76));
+for (const [level, roof] of ["#466581", "#745665", "#64738b", "#435e77"].entries()) {
+  parityHoliday.game.setLevel(level);
+  parityHoliday.draws.length = 0;
+  parityHoliday.game.drawField();
+  assert.ok(parityHoliday.draws.some((draw) => draw.color === roof), `Christmas level ${level + 1} should have its own rooftops`);
+}
+parityHoliday.game.setLevel(0);
 parityHoliday.elements.get("seasonalStartButton").click();
 assert.equal(parityHoliday.game.state, "playing");
-assert.equal(parityHoliday.elements.get("seasonalOpponentValue").textContent, "Police Helicopter");
+assert.equal(parityHoliday.elements.get("seasonalOpponentValue").textContent, "Police Helis");
 assert.equal(parityHoliday.elements.get("seasonalGameNumberValue").textContent, "1 / 4");
 const parityRows = parityHoliday.game.obstacleRows;
 let parityConsecutiveRows = 0;
@@ -1093,6 +1131,57 @@ assert.equal(parityHoliday.game.phase, "flight");
 parityHoliday.game.finishShot();
 assert.equal(parityHoliday.game.level, 1);
 assert.equal(parityHoliday.elements.get("seasonalStartButton").textContent, "Next Game");
+
+for (const [gameId, stageColor] of [
+  ["sleigh-bell-sprint", "#b9c8d0"],
+  ["menorah-light-quest", "#8d6f4f"],
+  ["seven-principles-journey", "#784b38"],
+  ["pumpkin-panic", "#f3d993"],
+  ["turkey-trot-trouble", "#83546a"],
+  ["midnight-rush", "#202d4b"],
+  ["firework-flyer", "#183864"],
+  ["upside-down-arcade", "#56d7c9"],
+]) {
+  const profile = runParityProfile(gameId);
+  profile.elements.get("seasonalGameShelf").children[0].click();
+  profile.draws.length = 0;
+  profile.game.drawFinaleBackdrop();
+  assert.ok(profile.draws.some((draw) => draw.color === stageColor), `${gameId} should draw its own finale world`);
+}
+
+for (const [gameId, openingSurface, finalSurface] of [
+  ["menorah-light-quest", "#b99a68", "#a8845f"],
+  ["seven-principles-journey", "#a77446", "#9d704d"],
+  ["pumpkin-panic", "#44364d", "#30283d"],
+  ["turkey-trot-trouble", "#725246", "#83554c"],
+  ["midnight-rush", "#334252", "#2a3854"],
+  ["firework-flyer", "#173662", "#292c61"],
+  ["upside-down-arcade", "#b68d3c", "#5d507f"],
+]) {
+  const profile = runParityProfile(gameId);
+  profile.elements.get("seasonalGameShelf").children[0].click();
+  for (const [level, surface] of [[0, openingSurface], [3, finalSurface]]) {
+    profile.game.setLevel(level);
+    profile.draws.length = 0;
+    profile.game.drawField();
+    assert.ok(profile.draws.some((draw) => draw.color === surface), `${gameId} level ${level + 1} should change scenery`);
+  }
+}
+
+for (const [gameId, variant, spriteColor] of [
+  ["sleigh-bell-sprint", 0, "#1d4f91"],
+  ["pumpkin-panic", 1, "#e2e9ed"],
+  ["pumpkin-panic", 2, "#5b9b5d"],
+  ["turkey-trot-trouble", 2, "#f6e4c8"],
+  ["midnight-rush", 1, "#e9edf0"],
+  ["firework-flyer", 0, "#f3f0df"],
+]) {
+  const profile = runParityProfile(gameId);
+  profile.elements.get("seasonalGameShelf").children[0].click();
+  profile.draws.length = 0;
+  profile.game.drawObstacle(variant);
+  assert.ok(profile.draws.some((draw) => draw.color === spriteColor), `${gameId} should draw variant ${variant}`);
+}
 
 allSeasonalGameIds.filter((gameId) => gameId !== "upside-down-arcade").forEach((gameId) => {
   const profile = runParityProfile(gameId);
@@ -3026,3 +3115,43 @@ for (let level = 0; level < 12; level += 1) {
 }
 assert.ok(game.maxConsecutiveDefenderRows < 12);
 console.log("Retro Run smoke tests passed for ten sports games and 25 seasonal games.");
+
+if (process.argv.includes("--render-seasonal")) {
+  const outputDirectory = "/private/tmp/retro-run-holiday-review";
+  fs.mkdirSync(outputDirectory, { recursive: true });
+  const saveScene = (name, draws, width, height) => {
+    const artwork = draws.map((draw) => draw.points
+      ? `<polygon points="${draw.points.map((point) => point.join(",")).join(" ")}" fill="${draw.color}"/>`
+      : `<rect x="${draw.x}" y="${draw.y}" width="${draw.width}" height="${draw.height}" fill="${draw.color}"/>`).join("");
+    fs.writeFileSync(`${outputDirectory}/${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${artwork}</svg>`);
+  };
+  for (const [gameId, levels] of [
+    ["sleigh-bell-sprint", [0, 1, 2, 3]],
+    ["menorah-light-quest", [0]],
+    ["seven-principles-journey", [0]],
+    ["pumpkin-panic", [0]],
+    ["turkey-trot-trouble", [0]],
+    ["midnight-rush", [0]],
+    ["firework-flyer", [0]],
+    ["upside-down-arcade", [0]],
+  ]) {
+    for (const level of levels) {
+      const profile = runParityProfile(gameId);
+      profile.elements.get("seasonalGameShelf").children[0].click();
+      profile.game.setLevel(level);
+      profile.draws.length = 0;
+      profile.game.drawScene();
+      saveScene(`${gameId}-${level + 1}-field`, profile.draws, 540, 720);
+      if (gameId !== "upside-down-arcade") {
+        profile.game.forceChallenge();
+        profile.draws.length = 0;
+        profile.game.drawFinale();
+        saveScene(`${gameId}-${level + 1}-finale`, profile.draws, 480, 150);
+        profile.draws.length = 0;
+        profile.game.drawSuccessfulFinale(gameId === "sleigh-bell-sprint" ? 2300 : 1800);
+        saveScene(`${gameId}-${level + 1}-success`, profile.draws, 480, 150);
+      }
+    }
+  }
+  console.log(`Seasonal review scenes saved to ${outputDirectory}.`);
+}
