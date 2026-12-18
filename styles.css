@@ -6978,8 +6978,8 @@ body.game-library-open .game-library {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(230px, 1.1fr);
   grid-template-areas:
-    "scene copy"
-    "scene play";
+    "art copy"
+    "art play";
   color: var(--text);
   background: #14283f;
   border: 5px solid #090f17;
@@ -7010,69 +7010,34 @@ body.game-library-open .game-library {
   grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.75fr);
 }
 
-.seasonal-card-scene {
-  grid-area: scene;
-  position: relative;
+.seasonal-card-art {
   min-height: 220px;
-  overflow: hidden;
   background:
-    repeating-linear-gradient(90deg, transparent 0 82px, rgba(255, 255, 255, 0.08) 82px 86px),
-    linear-gradient(180deg, var(--seasonal-sky) 0 48%, var(--seasonal-ground) 48% 100%);
+    linear-gradient(180deg, var(--seasonal-sky) 0 18%, #172c41 18% 35%, transparent 35%),
+    repeating-linear-gradient(90deg, transparent 0 52px, rgba(246, 243, 222, 0.1) 52px 55px),
+    repeating-linear-gradient(0deg, var(--seasonal-ground) 0 40px, color-mix(in srgb, var(--seasonal-ground) 78%, #0b1520) 40px 80px);
   border-right: 4px solid var(--line);
+  border-bottom: 0;
 }
 
-.seasonal-featured-card .seasonal-card-scene {
+.seasonal-featured-card .seasonal-card-art {
   min-height: 310px;
 }
 
-.seasonal-card-moon {
-  position: absolute;
-  top: 30px;
-  right: 12%;
-  width: 62px;
-  height: 62px;
-  background: var(--seasonal-secondary);
-  border: 5px solid #0b1520;
-  box-shadow: 9px 9px 0 rgba(8, 15, 22, 0.35);
+.seasonal-sport-badge {
+  --badge-fill: #17324c;
 }
 
-.seasonal-card-track {
+.seasonal-pixel-icon {
   position: absolute;
-  inset: 48% 0 0;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 74px, rgba(9, 15, 23, 0.23) 74px 80px),
-    repeating-linear-gradient(0deg, transparent 0 44px, rgba(255, 255, 255, 0.22) 44px 48px);
+  z-index: 2;
+  left: 31%;
+  top: 12%;
+  width: 64%;
+  height: 76%;
+  overflow: visible;
+  image-rendering: pixelated;
 }
-
-.seasonal-card-sprite {
-  position: absolute;
-  left: 22%;
-  bottom: 32px;
-  width: 104px;
-  height: 82px;
-  display: grid;
-  place-items: center;
-  color: #0b1520;
-  background: var(--seasonal-accent);
-  border: 6px solid #0b1520;
-  box-shadow:
-    inset 0 0 0 6px var(--seasonal-secondary),
-    10px 10px 0 rgba(8, 15, 22, 0.38);
-  font-size: 1.25rem;
-  letter-spacing: 0.08em;
-}
-
-.seasonal-card-spark {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  background: var(--seasonal-secondary);
-  box-shadow: 0 0 0 4px rgba(11, 21, 32, 0.35);
-}
-
-.seasonal-card-spark.spark-one { left: 14%; top: 24%; }
-.seasonal-card-spark.spark-two { left: 47%; top: 18%; width: 8px; height: 8px; }
-.seasonal-card-spark.spark-three { right: 18%; bottom: 26%; }
 
 .seasonal-card-copy {
   grid-area: copy;
@@ -7430,8 +7395,8 @@ body.seasonal-game-open .play-panel {
     min-height: 230px;
   }
 
-  .seasonal-featured-card .seasonal-card-scene,
-  .seasonal-card-scene {
+  .seasonal-featured-card .seasonal-card-art,
+  .seasonal-card-art {
     min-height: 230px;
   }
 
@@ -7468,13 +7433,13 @@ body.seasonal-game-open .play-panel {
   .seasonal-featured-card {
     grid-template-columns: 1fr;
     grid-template-areas:
-      "scene"
+      "art"
       "copy"
       "play";
   }
 
-  .seasonal-card-scene,
-  .seasonal-featured-card .seasonal-card-scene {
+  .seasonal-card-art,
+  .seasonal-featured-card .seasonal-card-art {
     min-height: 190px;
     border-right: 0;
     border-bottom: 4px solid var(--line);

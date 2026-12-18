@@ -451,6 +451,120 @@ const SEASONAL_GAMES = [
   },
 ];
 
+const SEASONAL_ICON_ART = {
+  "sleigh-bell-sprint": [
+    "..BBB....", "..BAB....", "..BBB....", ".CCCCCCC.", ".CAAAAAC.", ".CAABAAC.", ".CAAAAAC.", ".CCCCCCC.", ".........",
+  ],
+  "menorah-light-quest": [
+    "ABABABABA", "C.C.C.C.C", "C.C.C.C.C", "C.C.C.C.C", "CCCCCCCCC", "....C....", "....C....", "..CCCCC..", ".........",
+  ],
+  "seven-principles-journey": [
+    "A.A.B.A.A", "C.C.C.C.C", "C.C.C.C.C", "CCCCCCCCC", ".BBBBBBB.", "..CCCCC..", "....C....", "..CCCCC..", ".........",
+  ],
+  "pumpkin-panic": [
+    "....B....", "....B....", "..AAAAA..", ".AAAAAAA.", ".ADAADAA.", ".AAAAAAA.", "..ADADA..", "..AAAAA..", ".........",
+  ],
+  "turkey-trot-trouble": [
+    "ABABABABA", "ABABABABA", ".AAAAAAA.", "..AAAAA..", "...ACA...", "...AAA...", "..A.A.A..", "..C...C..", ".........",
+  ],
+  "midnight-rush": [
+    "..CCCCC..", ".CAAAAAC.", "CAAAAACAC", "CAAAACCCC", "CAAAAACAC", "CAAAAAAAC", ".CAAAAAC.", "..CCCCC..", ".........",
+  ],
+  "heartbreaker-highway": [
+    ".........", ".AA...AA.", "AAAA.AAAA", "AAAAAAAAA", ".AAAAAAA.", "..AAAAA..", "...AAA...", "....A....", ".........",
+  ],
+  "lucky-clover-chase": [
+    ".........", ".AA...AA.", ".AAA.AAA.", "..AAAAA..", ".AAA.AAA.", ".AA...AA.", "....B....", "....B....", ".........",
+  ],
+  "egg-hunt-dash": [
+    "....A....", "...AAA...", "..AAAAA..", "..AABAA..", ".AABBBBA.", ".AAAAAAA.", "..AAAAA..", "...CCC...", ".........",
+  ],
+  "lantern-dragon-run": [
+    "....C....", "...CCC...", "..AAAAA..", ".ABBBBBA.", ".ABBBBBA.", "..AAAAA..", "...CCC...", "....C....", ".........",
+  ],
+  "firework-flyer": [
+    "A...B...A", ".A..B..A.", "..A.B.A..", "BBBCCCBBB", "..A.C.A..", ".A..C..A.", "A...C...A", "....C....", ".........",
+  ],
+  "groundhog-loop": [
+    ".........", ".AA...AA.", ".AAAAAAA.", ".ACAAACA.", ".AAAAAAA.", "..ADADA..", "..AAAAA..", "...AAA...", ".........",
+  ],
+  "float-frenzy": [
+    ".........", ".BB...BB.", "BAAAAAAAB", "AAACCCAAA", "AACADACAA", ".AAAAAAA.", "..A...A..", "..C...C..", ".........",
+  ],
+  "color-rush": [
+    "..A...B..", "...A.B...", "A..A.B..A", ".A.ABA.A.", "..AABBA..", ".B.BAB.B.", "B..B.A..B", "...B.A...", "..B...A..",
+  ],
+  "festival-of-lights": [
+    "....B....", "...BBB...", "....B....", "..AAAAA..", ".AABABAA.", ".AAAAAAA.", "..CCCCC..", "...CCC...", ".........",
+  ],
+  "moonlight-delivery": [
+    "...BBBB..", "..BBBBB..", ".BBB.....", ".BBB.....", ".BBB.....", "..BBBBB..", "...BBBB..", ".........", ".........",
+  ],
+  "marigold-path": [
+    "..AAAAA..", ".AAAAAAA.", "AAACACAAA", "AAACACAAA", "AAAADAAAA", ".ACCCCAA.", "..AAAAA..", "...A.A...", ".........",
+  ],
+  "planet-patrol": [
+    "..CCCCC..", ".CAAAAAC.", "CAABBAAAC", "CABBAAAAC", "CAAABBAAC", "CAAABBBAC", ".CAAAAAC.", "..CCCCC..", ".........",
+  ],
+  "upside-down-arcade": [
+    "A...B...A", "AA.BBB.AA", ".AABBAA..", "..AAAAA..", "..ACACA..", "..AAAAA..", "...ADA...", "..AAAAA..", ".........",
+  ],
+  "sun-chase": [
+    "A...A...A", ".A..A..A.", "..AAAAA..", "..ABBBA..", "AAAABAAAA", "..ABBBA..", "..AAAAA..", ".A..A..A.", "A...A...A",
+  ],
+  "harvest-moon-maze": [
+    "A..A.A..A", ".A.A.A.A.", "..AAAAA..", "...AAA...", "....A....", "....A....", "....A....", "....A....", ".........",
+  ],
+  "snow-day-sled-escape": [
+    ".........", "..CCCCC..", ".CAAAAAC.", ".CAAABAC.", "..CCCCC..", "...AAA...", ".AAAAAAA.", ".CCCCCCC.", ".........",
+  ],
+  "carnival-beat-run": [
+    "...CCC...", "..CAAAC..", "..CAAAC..", "..CAAAC..", "..CAAAC..", "..CAAAC..", "...CCC...", "..C...C..", ".C.....C.",
+  ],
+  "back-to-school-dash": [
+    ".........", "CAAADAAAC", "CAAADAAAC", "CAAADAAAC", "CAAADAAAC", "CAAADAAAC", "CAAADAAAC", "CCCCCCCCC", ".........",
+  ],
+  "winter-solstice-star-quest": [
+    "....B....", "....B....", "...BBB...", "BBBBBBBBB", ".BBBBBBB.", "..BBBBB..", "..BB.BB..", ".BB...BB.", ".........",
+  ],
+};
+
+function seasonalPixelIcon(game) {
+  const colors = { A: game.accent, B: game.secondary, C: "#f6f3de", D: "#0b1520" };
+  const pixels = SEASONAL_ICON_ART[game.id]
+    .flatMap((row, y) => [...row].map((pixel, x) => pixel === "." ? "" : `<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[pixel]}"/>`))
+    .join("");
+  return `<svg class="seasonal-pixel-icon" viewBox="0 0 9 9" aria-hidden="true" focusable="false" shape-rendering="crispEdges">${pixels}</svg>`;
+}
+
+function createSeasonalMenuCard(game, featured, onClick) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = `game-select-card seasonal-select-card${featured ? " featured-game-card seasonal-featured-card" : ""}`;
+  card.dataset.seasonalGame = game.id;
+  card.style.setProperty("--card-accent", game.accent);
+  card.style.setProperty("--seasonal-accent", game.accent);
+  card.style.setProperty("--seasonal-secondary", game.secondary);
+  card.style.setProperty("--seasonal-sky", game.sky);
+  card.style.setProperty("--seasonal-ground", game.ground);
+  card.innerHTML = `
+    <span class="game-card-art seasonal-card-art" aria-hidden="true">
+      <span class="stadium-lights"></span>
+      <span class="mini-scoreboard">${game.holiday}</span>
+      <span class="mini-field"><span class="mini-yard-line line-one"></span><span class="mini-yard-line line-two"></span></span>
+      <span class="game-sport-badge seasonal-sport-badge"><span class="game-icon-speed"></span>${seasonalPixelIcon(game)}</span>
+    </span>
+    <span class="game-card-copy seasonal-card-copy">
+      <span class="game-card-tag seasonal-card-tag">${game.holiday} Arcade</span>
+      <strong>${game.title}</strong>
+      <span>${game.description}</span>
+    </span>
+    <span class="play-game-label">Play Game</span>
+  `;
+  card.addEventListener("click", onClick);
+  return card;
+}
+
 const SEASONAL_PROFILES = {
   "holiday-season": [
     "sleigh-bell-sprint",
@@ -590,32 +704,7 @@ function seasonalGameById(gameId) {
 }
 
 function createSeasonalCard(game, featured) {
-  const card = document.createElement("button");
-  card.type = "button";
-  card.className = `seasonal-select-card${featured ? " seasonal-featured-card" : ""}`;
-  card.dataset.seasonalGame = game.id;
-  card.style.setProperty("--seasonal-accent", game.accent);
-  card.style.setProperty("--seasonal-secondary", game.secondary);
-  card.style.setProperty("--seasonal-sky", game.sky);
-  card.style.setProperty("--seasonal-ground", game.ground);
-  card.innerHTML = `
-    <span class="seasonal-card-scene" aria-hidden="true">
-      <span class="seasonal-card-moon"></span>
-      <span class="seasonal-card-track"></span>
-      <span class="seasonal-card-sprite">${game.monogram}</span>
-      <span class="seasonal-card-spark spark-one"></span>
-      <span class="seasonal-card-spark spark-two"></span>
-      <span class="seasonal-card-spark spark-three"></span>
-    </span>
-    <span class="seasonal-card-copy">
-      <span class="seasonal-card-tag">${game.holiday} Arcade</span>
-      <strong>${game.title}</strong>
-      <span>${game.description}</span>
-    </span>
-    <span class="play-game-label">Play Game</span>
-  `;
-  card.addEventListener("click", () => openSeasonalGame(game.id));
-  return card;
+  return createSeasonalMenuCard(game, featured, () => openSeasonalGame(game.id));
 }
 
 function renderSeasonalShelf() {

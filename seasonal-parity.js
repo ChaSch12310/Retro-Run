@@ -254,24 +254,7 @@ function paritySyncHud() {
 }
 
 function parityCreateCard(game, featured) {
-  const card = document.createElement("button");
-  card.type = "button";
-  card.className = `seasonal-select-card${featured ? " seasonal-featured-card" : ""}`;
-  card.style.setProperty("--seasonal-accent", game.accent);
-  card.style.setProperty("--seasonal-secondary", game.secondary);
-  card.style.setProperty("--seasonal-sky", game.sky);
-  card.style.setProperty("--seasonal-ground", game.ground);
-  card.innerHTML = `
-    <span class="seasonal-card-scene" aria-hidden="true">
-      <span class="seasonal-card-moon"></span><span class="seasonal-card-track"></span>
-      <span class="seasonal-card-sprite">${game.monogram}</span>
-      <span class="seasonal-card-spark spark-one"></span><span class="seasonal-card-spark spark-two"></span>
-    </span>
-    <span class="seasonal-card-copy"><span class="seasonal-card-tag">${game.holiday} Arcade</span>
-      <strong>${game.title}</strong><span>${game.description}</span></span>
-    <span class="play-game-label">Play Game</span>`;
-  card.addEventListener("click", () => parityOpenGame(game.id));
-  return card;
+  return createSeasonalMenuCard(game, featured, () => parityOpenGame(game.id));
 }
 
 function parityRenderShelf() {

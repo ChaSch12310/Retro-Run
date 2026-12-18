@@ -790,6 +790,8 @@ function runSeasonalProfile(profileId) {
   seasonalVmContext.globalThis = seasonalVmContext;
   const seasonalHooks = `
 globalThis.__seasonalTest = {
+  get icons() { return SEASONAL_ICON_ART; },
+  get gameIds() { return SEASONAL_GAMES.map((game) => game.id); },
   get state() { return seasonalState; },
   get level() { return seasonalLevel; },
   get rowsCrossed() { return seasonalRowsCrossed; },
@@ -822,9 +824,22 @@ globalThis.__seasonalTest = {
 
 const holidaySeason = runSeasonalProfile("holiday-season");
 const holidayShelf = holidaySeason.elements.get("seasonalGameShelf");
+assert.equal(Object.keys(holidaySeason.game.icons).length, 25);
+for (const gameId of holidaySeason.game.gameIds) {
+  const rows = holidaySeason.game.icons[gameId];
+  assert.equal(rows?.length, 9, `${gameId} should have a 9-row icon`);
+  assert.ok(rows.every((row) => /^[.ABCD]{9}$/.test(row)), `${gameId} should have valid pixel rows`);
+}
 assert.equal(holidayShelf.hidden, false);
 assert.equal(holidayShelf.children.length, 3);
 assert.match(holidayShelf.children[0].className, /seasonal-featured-card/);
+assert.match(holidayShelf.children[0].className, /featured-game-card/);
+for (const card of holidayShelf.children) {
+  assert.match(card.innerHTML, /game-card-art seasonal-card-art/);
+  assert.match(card.innerHTML, /game-icon-speed/);
+  assert.match(card.innerHTML, /seasonal-pixel-icon/);
+  assert.doesNotMatch(card.innerHTML, /seasonal-card-sprite/);
+}
 assert.match(holidayShelf.children[0].innerHTML, /Sleigh Bell Sprint/);
 assert.match(holidayShelf.children[1].innerHTML, /Menorah Light Quest/);
 assert.match(holidayShelf.children[2].innerHTML, /Seven Principles Journey/);
@@ -1043,6 +1058,10 @@ globalThis.__parityTest = {
 }
 
 const parityHoliday = runParityProfile("holiday-season");
+for (const card of parityHoliday.elements.get("seasonalGameShelf").children) {
+  assert.match(card.innerHTML, /game-card-art seasonal-card-art/);
+  assert.match(card.innerHTML, /seasonal-pixel-icon/);
+}
 parityHoliday.elements.get("seasonalGameShelf").children[0].click();
 parityHoliday.elements.get("seasonalStartButton").click();
 assert.equal(parityHoliday.game.state, "playing");
