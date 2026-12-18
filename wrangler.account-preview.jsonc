@@ -30,6 +30,11 @@
       "name": "ISSUE_REPORT_EMAIL",
       "destination_address": "retrorun@schwartzdev.com",
       "allowed_sender_addresses": ["noreply@retrorun.win"]
+    },
+    {
+      "name": "ADMIN_ACCESS_EMAIL",
+      "destination_address": "admin@retrorun.win",
+      "allowed_sender_addresses": ["noreply@retrorun.win"]
     }
   ],
   "migrations": [

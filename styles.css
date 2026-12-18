@@ -8776,3 +8776,425 @@ body.retro-keyboard-open textarea:read-only {
     gap: 8px;
   }
 }
+
+.moderation-page {
+  --admin-ink: #0c2032;
+  --admin-panel: #18344d;
+  --admin-raised: #24445e;
+  --admin-line: #365873;
+  --admin-gold: #f0bf43;
+  --admin-muted: #b9c9d0;
+  min-height: 100dvh;
+  background:
+    linear-gradient(90deg, rgba(240, 191, 67, 0.04) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(rgba(240, 191, 67, 0.04) 1px, transparent 1px) 0 0 / 36px 36px,
+    #0a1a2a;
+  font-family: "Trebuchet MS", "Arial Black", sans-serif;
+}
+
+.moderation-shell {
+  width: min(1390px, calc(100% - 32px));
+  padding: clamp(16px, 3vw, 38px) 0 60px;
+}
+
+.moderation-card {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.moderation-header {
+  align-items: center;
+  padding: clamp(18px, 3vw, 30px);
+  background: #17324c;
+  border: 4px solid #07131f;
+  border-top-color: var(--admin-gold);
+}
+
+.moderation-header .eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--admin-muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+}
+
+.moderation-header h1 {
+  margin: 0;
+  font-size: clamp(1.55rem, 3.3vw, 2.65rem);
+}
+
+.moderation-home-link {
+  margin: 0 0 14px;
+  font-size: 0.9rem;
+  text-shadow: none;
+}
+
+.admin-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.moderation-lock {
+  padding: 9px 11px;
+  color: #c6e9d6;
+  background: #245342;
+  border: 2px solid #83c4a2;
+  font-size: 0.65rem;
+}
+
+.admin-header-actions .secondary-button {
+  width: auto;
+  padding: 9px 12px;
+  font-size: 0.7rem;
+}
+
+.admin-gate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.92fr);
+  gap: clamp(16px, 3vw, 34px);
+  align-items: center;
+  margin-top: 16px;
+  padding: clamp(20px, 4vw, 42px);
+  background: var(--admin-panel);
+  border: 4px solid #07131f;
+}
+
+.admin-gate-copy h2 {
+  max-width: 14ch;
+  margin: 16px 0;
+  color: #fff4d0;
+  font: 900 clamp(2rem, 5vw, 4.1rem)/0.98 "Arial Black", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.admin-gate-copy p {
+  max-width: 52ch;
+  color: #dce5df;
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+
+.admin-gate-copy strong {
+  color: var(--admin-gold);
+  overflow-wrap: anywhere;
+}
+
+.admin-gate-copy .admin-gate-note {
+  padding-top: 13px;
+  color: var(--admin-muted);
+  border-top: 2px solid var(--admin-line);
+  font-size: 0.83rem;
+}
+
+.admin-gate-panel {
+  padding: clamp(18px, 3vw, 28px);
+  background: #10283d;
+  border: 3px solid #42617b;
+  box-shadow: 8px 8px 0 #07131f;
+}
+
+.admin-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-steps li {
+  padding: 10px 8px;
+  color: var(--admin-muted);
+  background: #1b3b54;
+  border-top: 4px solid #42617b;
+  font: 900 0.74rem/1.2 "Arial Black", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.admin-steps li.active {
+  color: #10263a;
+  background: var(--admin-gold);
+  border-top-color: #fff2bf;
+}
+
+.admin-steps span {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.61rem;
+}
+
+.admin-gate-status {
+  min-height: 2.5em;
+  margin: 0 0 12px;
+  color: #dce5df;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.admin-gate-form {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-gate-form p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 0.86rem;
+}
+
+.admin-gate-form label {
+  color: var(--admin-gold);
+  font: 900 0.78rem/1 "Arial Black", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.admin-gate-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 15px;
+  color: #0d2437;
+  background: #fff9e7;
+  border: 3px solid #07131f;
+  font: 800 1rem/1.2 "Trebuchet MS", sans-serif;
+}
+
+.admin-gate-form .primary-button {
+  width: 100%;
+  padding: 13px;
+}
+
+.admin-text-button {
+  justify-self: start;
+  padding: 3px 0;
+  color: var(--admin-gold);
+  background: transparent;
+  border: 0;
+  font: 800 0.81rem/1.3 "Trebuchet MS", sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-workspace {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.admin-sidebar {
+  align-self: start;
+  padding: 18px;
+  background: #10283d;
+  border: 3px solid #07131f;
+}
+
+.admin-sidebar .eyebrow {
+  color: var(--admin-gold);
+  font-size: 0.69rem;
+  letter-spacing: 0.1em;
+}
+
+.admin-sidebar p {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  color: var(--admin-muted);
+  border-top: 2px solid var(--admin-line);
+  font-size: 0.77rem;
+  line-height: 1.45;
+}
+
+.admin-tabs {
+  display: grid;
+  gap: 8px;
+  margin-top: 15px;
+  border: 0;
+}
+
+.admin-tab {
+  width: 100%;
+  padding: 13px 14px;
+  text-align: left;
+  background: #1e3c54;
+  border: 2px solid #42617b;
+  font-size: 0.74rem;
+}
+
+.admin-tab.active {
+  border-color: #fff2bf;
+  box-shadow: inset 5px 0 0 #10263a;
+}
+
+.admin-content {
+  min-width: 0;
+  min-height: 560px;
+  padding: clamp(16px, 3vw, 28px);
+  background: #17324c;
+  border: 3px solid #07131f;
+}
+
+.moderation-status {
+  margin: 0 0 20px;
+  color: #dce5df;
+  background: #10283d;
+  border-left-width: 4px;
+  font-size: 0.83rem;
+  line-height: 1.4;
+}
+
+.moderation-inbox {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.moderation-inbox-heading h2 {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+}
+
+.moderation-inbox-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.moderation-inbox-column,
+.moderation-inbox-column.handled {
+  padding: 14px;
+  background: #10283d;
+  border: 2px solid #42617b;
+  box-shadow: none;
+}
+
+.moderation-inbox-item,
+.moderation-inbox-item.handled {
+  background: #24445e;
+  border: 2px solid #42617b;
+  box-shadow: inset 4px 0 0 var(--admin-gold);
+}
+
+.moderation-inbox-item.handled {
+  box-shadow: inset 4px 0 0 #8ed3a5;
+}
+
+.moderation-inbox-list,
+.moderation-inbox-list.handled,
+.admin-list {
+  max-height: 62dvh;
+  background: #0d2437;
+  border-width: 2px;
+}
+
+.admin-panel {
+  margin-top: 0;
+}
+
+.admin-list-card {
+  background: #24445e;
+  border-left-width: 4px;
+}
+
+.admin-confirm {
+  width: min(460px, calc(100% - 28px));
+  max-width: none;
+  padding: 25px;
+  color: #f6f3de;
+  background: #17324c;
+  border: 4px solid #f0bf43;
+  box-shadow: 8px 8px 0 #07131f;
+}
+
+.admin-confirm::backdrop {
+  background: rgba(3, 13, 22, 0.78);
+}
+
+.admin-confirm h2 {
+  margin: 9px 0 12px;
+  font: 900 1.6rem/1 "Arial Black", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.admin-confirm p {
+  line-height: 1.5;
+}
+
+.admin-confirm-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.admin-confirm-actions button {
+  flex: 1 1 0;
+}
+
+.admin-workspace[hidden],
+.admin-gate[hidden],
+.admin-gate-form[hidden],
+.admin-header-actions button[hidden] {
+  display: none;
+}
+
+@media (max-width: 850px) {
+  .admin-gate,
+  .admin-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-sidebar p,
+  .admin-sidebar > .eyebrow {
+    display: none;
+  }
+
+  .admin-sidebar {
+    padding: 10px;
+  }
+
+  .admin-tabs {
+    display: flex;
+    margin: 0;
+  }
+
+  .admin-tab {
+    flex: 1 1 0;
+    text-align: center;
+  }
+}
+
+@media (max-width: 620px) {
+  .moderation-shell {
+    width: min(100% - 16px, 1390px);
+  }
+
+  .moderation-header {
+    align-items: flex-start;
+  }
+
+  .moderation-lock {
+    display: none;
+  }
+
+  .admin-gate {
+    padding: 18px;
+  }
+
+  .admin-gate-copy h2 {
+    max-width: none;
+    font-size: clamp(1.8rem, 8vw, 2.8rem);
+  }
+
+  .moderation-inbox-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .moderation-inbox-heading {
+    align-items: flex-start;
+  }
+
+  .moderation-inbox-heading > strong {
+    white-space: nowrap;
+    font-size: 0.75rem;
+  }
+}

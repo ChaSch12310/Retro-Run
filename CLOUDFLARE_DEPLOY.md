@@ -33,6 +33,19 @@ even if email delivery is temporarily unavailable.
 Cloud Locker accounts use only a username and passcode. There is no email
 address or confirmation step.
 
+## Admin access email
+
+The `/admin` dashboard requires a one-time code sent to `admin@retrorun.win`
+before the moderation password. Configure that mailbox or an inbound routing
+rule, then add `admin@retrorun.win` as a verified destination address in
+Cloudflare Email Service. Both account Worker configurations restrict the
+`ADMIN_ACCESS_EMAIL` binding to this address and `noreply@retrorun.win`.
+
+Test the code request and receipt on the isolated preview before deploying the
+production account Worker. If Cloudflare rejects the recipient, the request
+returns an error and admin access remains closed; do not promote the new gate
+until the address is verified and a code arrives in the intended inbox.
+
 Account changes should first use the isolated preview service so production
 accounts are not modified during testing:
 

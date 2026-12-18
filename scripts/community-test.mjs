@@ -60,6 +60,7 @@ const sql = {
 };
 const sentPlayerReports = [];
 const sentIssueReports = [];
+const sentAdminCodes = [];
 const store = new AccountStore(
   {
     storage: {
@@ -74,6 +75,9 @@ const store = new AccountStore(
     },
     ISSUE_REPORT_EMAIL: {
       async send(message) { sentIssueReports.push(message); },
+    },
+    ADMIN_ACCESS_EMAIL: {
+      async send(message) { sentAdminCodes.push(message); },
     },
     MODERATION_PASSWORD: "test-moderation-password",
   }
@@ -477,9 +481,85 @@ try {
   assert.match(sentPlayerReports[1].text, /Message: Great run, Bob!/);
   assert.match(sentPlayerReports[1].text, new RegExp(`admin\\?report=${playerReportData.reportId}`));
 
+  assert.equal((await api("/api/moderation/report", {
+    method: "POST", body: { reportId: playerReportData.reportId },
+  })).status, 403);
+  assert.equal((await api("/api/moderation/reports", {
+    method: "POST", body: {},
+  })).status, 403);
+  assert.equal((await api("/api/moderation/action", {
+    method: "POST", body: { reportId: playerReportData.reportId, action: "remove-message" },
+  })).status, 403);
+  assert.equal((await api("/api/moderation/session", {
+    method: "POST", body: { password: "test-moderation-password" },
+  })).status, 403, "Password alone must not open admin access.");
+  const codeRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  assert.equal(codeRequest.status, 200);
+  const { challengeId, expiresAt: codeExpiresAt } = await codeRequest.json();
+  assert.ok(codeExpiresAt > Date.now());
+  assert.equal(sentAdminCodes.length, 1);
+  assert.equal(sentAdminCodes[0].to, "admin@retrorun.win");
+  assert.equal(sentAdminCodes[0].from.email, "noreply@retrorun.win");
+  assert.equal((await api("/api/moderation/code/request", {
+    method: "POST", body: {},
+  })).status, 429, "Code requests must be throttled.");
+  const code = sentAdminCodes[0].text.match(/code is (\d{6})/)[1];
+  assert.equal((await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId, code: "999999" === code ? "000000" : "999999" },
+  })).status, 401);
+  const verification = await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId, code },
+  });
+  assert.equal(verification.status, 200);
+  const { verificationToken } = await verification.json();
+  assert.equal((await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId, code },
+  })).status, 410, "Code must be one-use.");
+  assert.equal((await api("/api/moderation/session", {
+    method: "POST", body: { verificationToken, password: "wrong-password" },
+  })).status, 401);
+  const adminSession = await api("/api/moderation/session", {
+    method: "POST", body: { verificationToken, password: "test-moderation-password" },
+  });
+  assert.equal(adminSession.status, 200);
+  const { token, expiresAt } = await adminSession.json();
+  assert.ok(expiresAt > Date.now());
+  assert.equal((await api("/api/moderation/session", {
+    method: "POST", body: { verificationToken, password: "test-moderation-password" },
+  })).status, 403, "Verified challenge must not create two sessions.");
+  const adminEmailBinding = store.env.ADMIN_ACCESS_EMAIL;
+  store.env.ADMIN_ACCESS_EMAIL = null;
+  assert.equal((await api("/api/moderation/code/request", {
+    method: "POST", body: {},
+  })).status, 503, "Missing email setup must not create a challenge.");
+  store.env.ADMIN_ACCESS_EMAIL = adminEmailBinding;
+  sql.exec("UPDATE admin_challenges SET created_at = ? WHERE id = ?", Date.now() - 60_000, challengeId);
+  const lockedRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  assert.equal(lockedRequest.status, 200);
+  const lockedChallengeId = (await lockedRequest.json()).challengeId;
+  const lockedCode = sentAdminCodes[1].text.match(/code is (\d{6})/)[1];
+  const incorrectCode = lockedCode === "999999" ? "000000" : "999999";
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal((await api("/api/moderation/code/verify", {
+      method: "POST", body: { challengeId: lockedChallengeId, code: incorrectCode },
+    })).status, 401);
+  }
+  assert.equal((await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId: lockedChallengeId, code: lockedCode },
+  })).status, 429, "Five wrong codes must lock the challenge.");
+  sql.exec("UPDATE admin_challenges SET created_at = ? WHERE id = ?", Date.now() - 60_000, lockedChallengeId);
+  const expiredRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  assert.equal(expiredRequest.status, 200);
+  const expiredChallengeId = (await expiredRequest.json()).challengeId;
+  const expiredCode = sentAdminCodes[2].text.match(/code is (\d{6})/)[1];
+  sql.exec("UPDATE admin_challenges SET expires_at = ? WHERE id = ?", Date.now() - 1, expiredChallengeId);
+  assert.equal((await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId: expiredChallengeId, code: expiredCode },
+  })).status, 410, "Expired codes must not verify.");
+
   const moderationReport = await api("/api/moderation/report", {
     method: "POST",
-    body: { reportId: playerReportData.reportId },
+    body: { token, reportId: playerReportData.reportId },
   });
   assert.equal(moderationReport.status, 200);
   const moderationReportData = (await moderationReport.json()).report;
@@ -502,7 +582,7 @@ try {
     method: "POST",
     body: {
       reportId: playerReportData.reportId,
-      password: "test-moderation-password",
+      token,
       action: "remove-message",
     },
   });
@@ -532,7 +612,7 @@ try {
 
   const inboxResponse = await api("/api/moderation/reports", {
     method: "POST",
-    body: {},
+    body: { token },
   });
   assert.equal(inboxResponse.status, 200);
   const inbox = await inboxResponse.json();
@@ -548,15 +628,6 @@ try {
   assert.equal((await api("/api/moderation/accounts", {
     method: "POST", body: {},
   })).status, 403);
-  assert.equal((await api("/api/moderation/session", {
-    method: "POST", body: { password: "wrong-password" },
-  })).status, 401);
-  const adminSession = await api("/api/moderation/session", {
-    method: "POST", body: { password: "test-moderation-password" },
-  });
-  assert.equal(adminSession.status, 200);
-  const { token, expiresAt } = await adminSession.json();
-  assert.ok(expiresAt > Date.now());
   const directMessages = await (await api("/api/moderation/messages", {
     method: "POST", body: { token, channel: "direct", status: "live" },
   })).json();
@@ -579,12 +650,12 @@ try {
   assert.equal(accountSearch.users[0].tag, "charlie_chat");
   assert.equal((await api("/api/moderation/direct-action", {
     method: "POST", body: { action: "remove-message", messageId: privateMessage.id, password: "wrong-password" },
-  })).status, 401);
+  })).status, 403);
   assert.equal((await api("/api/moderation/direct-action", {
-    method: "POST", body: { action: "remove-message", messageId: privateMessage.id, password: "test-moderation-password" },
+    method: "POST", body: { token, action: "remove-message", messageId: privateMessage.id },
   })).status, 200);
   assert.equal((await api("/api/moderation/direct-action", {
-    method: "POST", body: { action: "remove-message", messageId: groupMessage.id, password: "test-moderation-password" },
+    method: "POST", body: { token, action: "remove-message", messageId: groupMessage.id },
   })).status, 200, "Unreported group posts must be removable directly.");
   const deletedDirect = await (await api("/api/moderation/messages", {
     method: "POST", body: { token, channel: "direct", status: "deleted" },
@@ -603,12 +674,12 @@ try {
     cookie: bobCookie,
   })).json()).messages.length, 0);
   assert.equal((await api("/api/moderation/direct-action", {
-    method: "POST", body: { action: "ban-account", userId: accountSearch.users[0].id, password: "test-moderation-password" },
+    method: "POST", body: { token, action: "ban-account", userId: accountSearch.users[0].id },
   })).status, 200);
   assert.equal((await api("/api/auth/session", { cookie: charlieCookie })).status, 200);
   assert.deepEqual(await (await api("/api/auth/session", { cookie: charlieCookie })).json(), { authenticated: false });
   assert.equal((await api("/api/moderation/direct-action", {
-    method: "POST", body: { action: "ban-account", userId: accountSearch.users[0].id, password: "test-moderation-password" },
+    method: "POST", body: { token, action: "ban-account", userId: accountSearch.users[0].id },
   })).status, 409);
   const bannedSearch = await (await api("/api/moderation/accounts", {
     method: "POST", body: { token, query: "charlie" },
@@ -635,7 +706,7 @@ try {
     method: "POST",
     body: {
       reportId: playerReportData.reportId,
-      password: "test-moderation-password",
+      token,
       action: "ban-account",
     },
   });
@@ -654,14 +725,12 @@ try {
   })).json();
   assert.equal(searchAfterBan.players.length, 0);
 
-  assert.equal((await api("/api/moderation/action", {
-    method: "POST",
-    body: {
-      reportId: playerReportData.reportId,
-      password: "wrong-password",
-      action: "ban-account",
-    },
-  })).status, 401);
+  assert.equal((await api("/api/moderation/session/revoke", {
+    method: "POST", body: { token },
+  })).status, 200);
+  assert.equal((await api("/api/moderation/reports", {
+    method: "POST", body: { token },
+  })).status, 403, "Signing out must revoke report access.");
 
   const storedReports = sql.exec(
     "SELECT report_type, email_status FROM community_reports ORDER BY created_at"

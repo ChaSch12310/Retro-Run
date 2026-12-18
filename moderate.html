@@ -6,39 +6,67 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261217-admin-backend" />
+    <link rel="stylesheet" href="styles.css?v=20261218-admin-gate" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
-      <a class="moderation-home-link" href="/" aria-label="Return to Retro Run">Retro Run</a>
       <section class="moderation-card" aria-labelledby="moderationTitle">
         <header class="moderation-header">
           <div>
-            <span class="eyebrow">Creator Access</span>
+            <a class="moderation-home-link" href="/" aria-label="Return to Retro Run">Retro Run</a>
+            <span class="eyebrow">Operations / Secure Access</span>
             <h1 id="moderationTitle">Admin Control Center</h1>
           </div>
-          <span class="moderation-lock" aria-hidden="true">Review Mode</span>
+          <div class="admin-header-actions">
+            <span class="moderation-lock" aria-hidden="true">Private workspace</span>
+            <button id="adminSignOut" class="secondary-button" type="button" hidden>Lock Admin</button>
+          </div>
         </header>
 
-        <p id="moderationStatus" class="moderation-status" role="status">
-          Loading current and previous reports...
-        </p>
-
-        <nav class="admin-tabs" aria-label="Admin sections">
-          <button id="adminReportsTab" class="admin-tab active" type="button" aria-current="page">Reports</button>
-          <button id="adminMessagesTab" class="admin-tab" type="button">Messages</button>
-          <button id="adminAccountsTab" class="admin-tab" type="button">Accounts</button>
-        </nav>
-
-        <form id="adminUnlockForm" class="admin-unlock" hidden>
-          <h2>Unlock Private Admin Tools</h2>
-          <p>Messages, including private chats, and account tools require the moderation password. Access lasts 15 minutes in this tab.</p>
-          <label for="adminUnlockPassword">Moderation password</label>
-          <div class="admin-unlock-row">
-            <input id="adminUnlockPassword" type="password" autocomplete="current-password" required />
-            <button class="primary-button" type="submit">Unlock</button>
+        <section id="adminGate" class="admin-gate" aria-labelledby="adminGateTitle">
+          <div class="admin-gate-copy">
+            <span class="eyebrow">Two-step verification</span>
+            <h2 id="adminGateTitle">Your control room stays private.</h2>
+            <p>First, get a one-time code at <strong>admin@retrorun.win</strong>. Then enter your moderation password to open reports, messages, and accounts.</p>
+            <p class="admin-gate-note">Codes expire after 10 minutes. Your admin session lasts 15 minutes in this tab.</p>
           </div>
-        </form>
+          <div class="admin-gate-panel">
+            <ol class="admin-steps" aria-label="Sign-in steps">
+              <li id="adminStepEmail" class="active">1 <span>Email code</span></li>
+              <li id="adminStepCode">2 <span>Verify</span></li>
+              <li id="adminStepPassword">3 <span>Password</span></li>
+            </ol>
+            <p id="adminGateStatus" class="admin-gate-status" role="status">Ready to send a verification code.</p>
+            <form id="adminRequestForm" class="admin-gate-form">
+              <p>The code will only be sent to the admin mailbox.</p>
+              <button class="primary-button" type="submit">Send verification code</button>
+            </form>
+            <form id="adminCodeForm" class="admin-gate-form" hidden>
+              <label for="adminCode">Six-digit code</label>
+              <input id="adminCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" />
+              <button class="primary-button" type="submit">Verify code</button>
+              <button id="adminResendCode" class="admin-text-button" type="button">Send a new code</button>
+            </form>
+            <form id="adminPasswordForm" class="admin-gate-form" hidden>
+              <label for="adminPassword">Moderation password</label>
+              <input id="adminPassword" type="password" autocomplete="current-password" required />
+              <button class="primary-button" type="submit">Open admin</button>
+            </form>
+          </div>
+        </section>
+
+        <div id="adminWorkspace" class="admin-workspace" hidden>
+          <aside class="admin-sidebar">
+            <span class="eyebrow">Workspace</span>
+            <nav class="admin-tabs" aria-label="Admin sections">
+              <button id="adminReportsTab" class="admin-tab active" type="button" aria-current="page">Reports</button>
+              <button id="adminMessagesTab" class="admin-tab" type="button">Messages</button>
+              <button id="adminAccountsTab" class="admin-tab" type="button">Accounts</button>
+            </nav>
+            <p>Moderate with care. Private chats are shown here only for safety review.</p>
+          </aside>
+          <div class="admin-content">
+            <p id="moderationStatus" class="moderation-status" role="status">Select an admin section to begin.</p>
 
         <section id="adminMessagesPanel" class="admin-panel" hidden>
           <div class="moderation-inbox-heading">
@@ -132,8 +160,21 @@
             </button>
           </div>
         </section>
+          </div>
+        </div>
       </section>
+      <dialog id="adminConfirmDialog" class="admin-confirm" aria-labelledby="adminConfirmTitle" aria-describedby="adminConfirmText">
+        <form method="dialog">
+          <span class="eyebrow">Moderation action</span>
+          <h2 id="adminConfirmTitle">Confirm action</h2>
+          <p id="adminConfirmText"></p>
+          <div class="admin-confirm-actions">
+            <button class="secondary-button" type="submit" value="cancel">Cancel</button>
+            <button class="primary-button danger-button" type="submit" value="confirm">Confirm action</button>
+          </div>
+        </form>
+      </dialog>
     </main>
-    <script src="moderation.js?v=20261217-admin-backend"></script>
+    <script src="moderation.js?v=20261218-admin-gate"></script>
   </body>
 </html>

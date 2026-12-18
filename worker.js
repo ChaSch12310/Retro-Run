@@ -19,6 +19,10 @@ const MAX_FRIEND_CONVERSATIONS = 100;
 const CHAT_HISTORY_LIMIT = 50;
 const CHAT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const ADMIN_SESSION_MS = 15 * 60 * 1000;
+const ADMIN_CODE_TTL_MS = 10 * 60 * 1000;
+const ADMIN_CODE_COOLDOWN_MS = 45 * 1000;
+const ADMIN_CODE_ATTEMPTS = 5;
+const ADMIN_CODE_EMAIL = "admin@retrorun.win";
 const ADMIN_PAGE_SIZE = 50;
 const PLAYER_REPORT_REASONS = new Set([
   "harassment",
@@ -477,8 +481,19 @@ export class AccountStore {
       );
       CREATE INDEX IF NOT EXISTS moderation_actions_report
         ON moderation_actions(report_id, created_at);
-      CREATE TABLE IF NOT EXISTS admin_sessions (
+      CREATE TABLE IF NOT EXISTS admin_challenges (
+        id TEXT PRIMARY KEY,
+        code_hash TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        verification_hash TEXT,
+        verified_at INTEGER,
+        consumed_at INTEGER
+      );
+      CREATE TABLE IF NOT EXISTS admin_secure_sessions (
         token_hash TEXT PRIMARY KEY,
+        moderator_user_id TEXT NOT NULL,
         expires_at INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS deleted_messages (
@@ -1441,12 +1456,12 @@ export class AccountStore {
     }, 201);
   }
 
-  async sendReportEmail(binding, recipient, subject, text) {
+  async sendReportEmail(binding, recipient, subject, text, senderName = "Retro Run Reports") {
     if (!binding?.send) return { sent: false, error: "Email binding is not configured." };
     try {
       await binding.send({
         to: recipient,
-        from: { email: "noreply@retrorun.win", name: "Retro Run Reports" },
+        from: { email: "noreply@retrorun.win", name: senderName },
         subject,
         text,
       });
@@ -1576,37 +1591,138 @@ export class AccountStore {
     return { moderator: moderator || { id: "moderation-admin", tag: adminTag } };
   }
 
+  async handleAdminCodeRequest(request) {
+    if (!this.env.ADMIN_ACCESS_EMAIL?.send) return errorResponse("Admin email is not configured.", 503);
+    const rate = await this.consumeAuthAttempt(request, "admin-email");
+    if (!rate.allowed) return errorResponse("Too many code requests. Try again later.", 429, {
+      "Retry-After": String(rate.retryAfter),
+    });
+    const challengeId = randomToken();
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+    const codeHash = await sha256(`${challengeId}:${code}`);
+    const now = Date.now();
+    const latest = this.one("SELECT created_at FROM admin_challenges ORDER BY created_at DESC LIMIT 1");
+    if (latest && now - Number(latest.created_at) < ADMIN_CODE_COOLDOWN_MS) {
+      return errorResponse("A code was just sent. Please wait before requesting another.", 429, {
+        "Retry-After": String(Math.ceil((ADMIN_CODE_COOLDOWN_MS - (now - Number(latest.created_at))) / 1000)),
+      });
+    }
+    const expiresAt = now + ADMIN_CODE_TTL_MS;
+    this.sql.exec("DELETE FROM admin_challenges WHERE expires_at <= ?", now);
+    this.sql.exec(
+      "INSERT INTO admin_challenges (id, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
+      challengeId, codeHash, now, expiresAt
+    );
+    const delivery = await this.sendReportEmail(
+      this.env.ADMIN_ACCESS_EMAIL,
+      ADMIN_CODE_EMAIL,
+      "Your Retro Run admin verification code",
+      `Your Retro Run admin verification code is ${code}. It expires in 10 minutes. If you did not request it, ignore this email.`,
+      "Retro Run Security"
+    );
+    if (!delivery.sent) {
+      this.sql.exec("DELETE FROM admin_challenges WHERE id = ?", challengeId);
+      return errorResponse("Verification email could not be sent. Check the admin mailbox setup.", 503);
+    }
+    return jsonResponse({ challengeId, expiresAt });
+  }
+
+  async handleAdminCodeVerify(request) {
+    const rate = await this.consumeAuthAttempt(request, "admin-code");
+    if (!rate.allowed) return errorResponse("Too many attempts. Request a new code later.", 429, {
+      "Retry-After": String(rate.retryAfter),
+    });
+    const body = await readJson(request);
+    const challengeId = String(body.challengeId || "");
+    const code = String(body.code || "");
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(challengeId) || !/^\d{6}$/.test(code)) {
+      return errorResponse("Enter the six-digit code from your email.");
+    }
+    const challenge = this.one(
+      "SELECT code_hash, expires_at, attempts, verified_at, consumed_at FROM admin_challenges WHERE id = ?",
+      challengeId
+    );
+    if (!challenge || challenge.consumed_at || challenge.verified_at || Number(challenge.expires_at) <= Date.now()) {
+      return errorResponse("That code expired. Request a new one.", 410);
+    }
+    if (Number(challenge.attempts) >= ADMIN_CODE_ATTEMPTS) {
+      return errorResponse("Too many incorrect codes. Request a new one.", 429);
+    }
+    const valid = await secureStringEqual(await sha256(`${challengeId}:${code}`), challenge.code_hash);
+    if (!valid) {
+      this.sql.exec("UPDATE admin_challenges SET attempts = attempts + 1 WHERE id = ?", challengeId);
+      return errorResponse("Incorrect verification code.", 401);
+    }
+    const verificationToken = randomToken();
+    const verified = this.sql.exec(
+      `UPDATE admin_challenges SET code_hash = '', verification_hash = ?, verified_at = ?
+       WHERE id = ? AND verified_at IS NULL AND consumed_at IS NULL
+         AND expires_at > ? AND attempts < ? RETURNING id`,
+      await sha256(verificationToken), Date.now(), challengeId, Date.now(), ADMIN_CODE_ATTEMPTS
+    ).toArray();
+    if (!verified.length) return errorResponse("That code expired. Request a new one.", 410);
+    this.clearAuthAttempts(rate.rateKey);
+    return jsonResponse({ verificationToken });
+  }
+
   async handleAdminSession(request) {
-    const authentication = await this.authenticateModerator(request, await readJson(request));
+    const body = await readJson(request);
+    const verificationToken = String(body.verificationToken || "");
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(verificationToken)) {
+      return errorResponse("Verify your email code first.", 403);
+    }
+    const challenge = this.one(
+      `SELECT id FROM admin_challenges
+       WHERE verification_hash = ? AND verified_at IS NOT NULL
+         AND consumed_at IS NULL AND expires_at > ?`,
+      await sha256(verificationToken), Date.now()
+    );
+    if (!challenge) return errorResponse("Email verification expired. Request a new code.", 403);
+    const authentication = await this.authenticateModerator(request, body);
     if (authentication.response) return authentication.response;
     const token = randomToken();
     const expiresAt = Date.now() + ADMIN_SESSION_MS;
-    this.sql.exec("DELETE FROM admin_sessions WHERE expires_at <= ?", Date.now());
+    const consumed = this.sql.exec(
+      `UPDATE admin_challenges SET consumed_at = ?, verification_hash = NULL
+       WHERE id = ? AND consumed_at IS NULL AND expires_at > ? RETURNING id`,
+      Date.now(), challenge.id, Date.now()
+    ).toArray();
+    if (!consumed.length) return errorResponse("Email verification expired. Request a new code.", 403);
+    this.sql.exec("DELETE FROM admin_secure_sessions WHERE expires_at <= ?", Date.now());
     this.sql.exec(
-      "INSERT INTO admin_sessions (token_hash, expires_at) VALUES (?, ?)",
-      await sha256(token),
-      expiresAt
+      "INSERT INTO admin_secure_sessions (token_hash, moderator_user_id, expires_at) VALUES (?, ?, ?)",
+      await sha256(token), authentication.moderator.id, expiresAt
     );
     return jsonResponse({ token, expiresAt });
   }
 
   async requireAdminSession(body) {
     const token = typeof body.token === "string" ? body.token : "";
-    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return errorResponse("Unlock admin tools first.", 403);
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+      return { response: errorResponse("Verify your email and sign in to admin first.", 403) };
+    }
     const session = this.one(
-      "SELECT expires_at FROM admin_sessions WHERE token_hash = ?",
+      "SELECT moderator_user_id, expires_at FROM admin_secure_sessions WHERE token_hash = ?",
       await sha256(token)
     );
     if (!session || Number(session.expires_at) <= Date.now()) {
-      return errorResponse("Admin session expired. Unlock again.", 403);
+      return { response: errorResponse("Admin session expired. Sign in again.", 403) };
     }
-    return null;
+    return { moderatorId: session.moderator_user_id };
+  }
+
+  async handleAdminSessionRevoke(request) {
+    const body = await readJson(request);
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
+    this.sql.exec("DELETE FROM admin_secure_sessions WHERE token_hash = ?", await sha256(body.token));
+    return jsonResponse({ signedOut: true });
   }
 
   async handleAdminMessages(request) {
     const body = await readJson(request);
-    const denied = await this.requireAdminSession(body);
-    if (denied) return denied;
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
     const channel = String(body.channel || "all");
     const status = String(body.status || "live");
     const offset = Number(body.offset || 0);
@@ -1655,8 +1771,8 @@ export class AccountStore {
 
   async handleAdminAccounts(request) {
     const body = await readJson(request);
-    const denied = await this.requireAdminSession(body);
-    if (denied) return denied;
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
     const query = String(body.query || "").trim().slice(0, 80);
     const offset = Number(body.offset || 0);
     if (!Number.isSafeInteger(offset) || offset < 0) return errorResponse("Invalid account page.");
@@ -1704,13 +1820,13 @@ export class AccountStore {
 
   async handleAdminDirectAction(request) {
     const body = await readJson(request);
-    const authentication = await this.authenticateModerator(request, body);
-    if (authentication.response) return authentication.response;
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
     const action = String(body.action || "");
     if (action === "remove-message") {
       const messageId = String(body.messageId || "");
       if (!/^[a-f0-9-]{20,50}$/i.test(messageId)) return errorResponse("Choose a valid message.");
-      const removed = this.archiveMessage(messageId, authentication.moderator.id);
+      const removed = this.archiveMessage(messageId, access.moderatorId);
       if (!removed) return errorResponse("That message is no longer available.", 404);
       this.sql.exec(
         "INSERT INTO admin_actions (id, action, target_user_id, message_id, channel, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -1723,7 +1839,7 @@ export class AccountStore {
       if (!/^[a-f0-9-]{20,50}$/i.test(userId)) return errorResponse("Choose a valid account.");
       const target = this.one("SELECT id, username, banned_at FROM users WHERE id = ?", userId);
       if (!target) return errorResponse("That account was not found.", 404);
-      if (target.id === authentication.moderator.id
+      if (target.id === access.moderatorId
         || target.username === normalizeUsername(this.env.MODERATION_ADMIN_TAG || "creator")) {
         return errorResponse("The moderation account cannot ban itself.", 403);
       }
@@ -1741,6 +1857,8 @@ export class AccountStore {
 
   async handleModerationReport(request) {
     const body = await readJson(request);
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
     const reportId = String(body.reportId || "");
     if (!/^[a-f0-9-]{20,50}$/i.test(reportId)) return errorResponse("Invalid report link.");
     const report = this.moderationReport(reportId);
@@ -1748,6 +1866,9 @@ export class AccountStore {
   }
 
   async handleModerationReports(request) {
+    const body = await readJson(request);
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
     const reportIds = this.sql.exec(
       `SELECT id FROM community_reports
        ORDER BY created_at DESC, id DESC
@@ -1763,8 +1884,8 @@ export class AccountStore {
 
   async handleModerationAction(request) {
     const body = await readJson(request);
-    const authentication = await this.authenticateModerator(request, body);
-    if (authentication.response) return authentication.response;
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
     const reportId = String(body.reportId || "");
     if (!/^[a-f0-9-]{20,50}$/i.test(reportId)) return errorResponse("Invalid report link.");
     const source = this.one(
@@ -1784,7 +1905,7 @@ export class AccountStore {
     if (existing) return jsonResponse({ completed: true, report: this.moderationReport(reportId) });
     if (action === "ban-account") {
       if (!source.target_user_id) return errorResponse("This report has no player account to ban.", 409);
-      if (source.target_user_id === authentication.moderator.id) {
+      if (source.target_user_id === access.moderatorId) {
         return errorResponse("The moderation account cannot ban itself.", 403);
       }
       this.sql.exec(
@@ -1796,7 +1917,7 @@ export class AccountStore {
       this.sql.exec("DELETE FROM sessions WHERE user_id = ?", source.target_user_id);
     } else {
       if (!source.message_id) return errorResponse("This report has no post to take down.", 409);
-      this.archiveMessage(source.message_id, authentication.moderator.id, reportId);
+      this.archiveMessage(source.message_id, access.moderatorId, reportId);
     }
     this.sql.exec(
       `INSERT INTO moderation_actions (
@@ -1804,7 +1925,7 @@ export class AccountStore {
        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       crypto.randomUUID(),
       reportId,
-      authentication.moderator.id,
+      access.moderatorId,
       action,
       source.target_user_id || null,
       source.message_id || null,
@@ -2037,6 +2158,15 @@ export class AccountStore {
       }
       if (url.pathname === "/api/moderation/session" && request.method === "POST") {
         return await this.handleAdminSession(request);
+      }
+      if (url.pathname === "/api/moderation/code/request" && request.method === "POST") {
+        return await this.handleAdminCodeRequest(request);
+      }
+      if (url.pathname === "/api/moderation/code/verify" && request.method === "POST") {
+        return await this.handleAdminCodeVerify(request);
+      }
+      if (url.pathname === "/api/moderation/session/revoke" && request.method === "POST") {
+        return await this.handleAdminSessionRevoke(request);
       }
       if (url.pathname === "/api/moderation/messages" && request.method === "POST") {
         return await this.handleAdminMessages(request);

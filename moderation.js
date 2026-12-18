@@ -21,8 +21,14 @@ const adminTabs = {
   messages: document.getElementById("adminMessagesTab"),
   accounts: document.getElementById("adminAccountsTab"),
 };
-const unlockForm = document.getElementById("adminUnlockForm");
-const unlockPassword = document.getElementById("adminUnlockPassword");
+const adminGate = document.getElementById("adminGate");
+const adminWorkspace = document.getElementById("adminWorkspace");
+const adminSignOut = document.getElementById("adminSignOut");
+const confirmDialog = document.getElementById("adminConfirmDialog");
+const gateStatus = document.getElementById("adminGateStatus");
+const requestForm = document.getElementById("adminRequestForm");
+const codeForm = document.getElementById("adminCodeForm");
+const passwordForm = document.getElementById("adminPasswordForm");
 const adminPanels = {
   messages: document.getElementById("adminMessagesPanel"),
   accounts: document.getElementById("adminAccountsPanel"),
@@ -31,6 +37,8 @@ const messagesList = document.getElementById("adminMessagesList");
 const accountsList = document.getElementById("adminAccountsList");
 let adminToken = "";
 let adminExpiresAt = 0;
+let challengeId = "";
+let verificationToken = "";
 let adminSection = "reports";
 let messageStatus = "live";
 let messageOffset = 0;
@@ -79,7 +87,7 @@ function renderReport(report) {
   removeButton.disabled = !report.canRemove;
   banButton.disabled = !report.canBan;
   statusElement.textContent = report.type === "player"
-    ? "Choose an action below. Your password is required for every action."
+    ? "Review the report carefully before taking action."
     : "This game issue is ready for review. No player action is attached to it.";
 }
 
@@ -144,18 +152,46 @@ function renderInbox(reports, total, limited) {
   inboxNoteElement.textContent = limited ? "Showing the newest 250 reports." : "";
 }
 
-async function callModerationApi(path, body) {
+function showGate(step = "email", message = "Ready to send a verification code.") {
+  adminToken = "";
+  adminExpiresAt = 0;
+  adminWorkspace.hidden = true;
+  adminGate.hidden = false;
+  adminSignOut.hidden = true;
+  requestForm.hidden = step !== "email";
+  codeForm.hidden = step !== "code";
+  passwordForm.hidden = step !== "password";
+  gateStatus.textContent = message;
+  for (const [name, id] of [["email", "adminStepEmail"], ["code", "adminStepCode"], ["password", "adminStepPassword"]]) {
+    document.getElementById(id).classList.toggle("active", name === step);
+  }
+}
+
+function confirmAdminAction(description) {
+  document.getElementById("adminConfirmText").textContent = `Are you sure you want to ${description}? This action will be recorded.`;
+  confirmDialog.returnValue = "cancel";
+  confirmDialog.showModal();
+  return new Promise((resolve) => {
+    confirmDialog.addEventListener("close", () => resolve(confirmDialog.returnValue === "confirm"), { once: true });
+  });
+}
+
+async function callModerationApi(path, body = {}) {
+  const protectedRoute = !path.startsWith("/api/moderation/code/") && path !== "/api/moderation/session";
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(protectedRoute ? { token: adminToken, ...body } : body),
   });
-  if (response.status === 401) {
+  if (response.status === 401 && path === "/api/moderation/session") {
     location.replace("/");
     return null;
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "The report could not be loaded.");
+  if (response.status === 403 && protectedRoute && /Admin session|Verify your email/.test(data.error || "")) {
+    showGate("email", "Your admin session ended. Request a new code to continue.");
+  }
+  if (!response.ok) throw new Error(data.error || "The admin request could not be completed.");
   return data;
 }
 
@@ -181,17 +217,11 @@ function showInbox() {
 
 async function performAction(action) {
   const label = action === "ban-account" ? "ban this account" : "take down this post";
-  if (!confirm(`Are you sure you want to ${label}?`)) return;
-  const password = prompt("Enter the moderation password to complete this action:");
-  if (!password) {
-    statusElement.textContent = "Action canceled. No changes were made.";
-    return;
-  }
+  if (!await confirmAdminAction(label)) return;
   statusElement.textContent = "Applying moderation action...";
   try {
     const data = await callModerationApi("/api/moderation/action", {
       reportId: activeReportId,
-      password,
       action,
     });
     if (data) {
@@ -221,8 +251,6 @@ async function startModerationInbox() {
   }
 }
 
-startModerationInbox();
-
 function adminText(tag, value, className = "") {
   const element = document.createElement(tag);
   element.textContent = String(value);
@@ -235,21 +263,7 @@ function appendEmpty(container, message) {
 }
 
 async function adminRead(path, filters) {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token: adminToken, ...filters }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (response.status === 403) {
-    adminToken = "";
-    adminExpiresAt = 0;
-    unlockForm.hidden = false;
-    adminPanels.messages.hidden = true;
-    adminPanels.accounts.hidden = true;
-  }
-  if (!response.ok) throw new Error(data.error || "Admin data could not be loaded.");
-  return data;
+  return callModerationApi(path, filters);
 }
 
 function setPageControls(prefix, offset, data) {
@@ -259,13 +273,11 @@ function setPageControls(prefix, offset, data) {
 }
 
 async function directAction(action, targetId, description) {
-  if (!confirm(`Are you sure you want to ${description}?`)) return;
-  const password = prompt("Enter the moderation password to complete this action:");
-  if (!password) return;
+  if (!await confirmAdminAction(description)) return;
   statusElement.textContent = "Applying moderation action...";
   try {
     const data = await callModerationApi("/api/moderation/direct-action", {
-      action, password,
+      action,
       ...(action === "ban-account" ? { userId: targetId } : { messageId: targetId }),
     });
     if (!data) return;
@@ -332,6 +344,10 @@ async function loadAdminAccounts() {
 }
 
 async function selectAdminSection(section) {
+  if (!adminToken || adminExpiresAt <= Date.now()) {
+    showGate("email", "Your admin session ended. Request a new code to continue.");
+    return;
+  }
   adminSection = section;
   for (const [name, tab] of Object.entries(adminTabs)) {
     tab.classList.toggle("active", name === section);
@@ -339,22 +355,20 @@ async function selectAdminSection(section) {
     else tab.removeAttribute("aria-current");
   }
   if (section === "reports") {
-    unlockForm.hidden = true;
     adminPanels.messages.hidden = true;
     adminPanels.accounts.hidden = true;
     showInbox();
+    try {
+      await loadInbox();
+    } catch (error) {
+      statusElement.textContent = error.message;
+    }
     return;
   }
   inboxPanel.hidden = true;
   reportPanel.hidden = true;
   adminPanels.messages.hidden = true;
   adminPanels.accounts.hidden = true;
-  if (!adminToken || adminExpiresAt <= Date.now()) {
-    unlockForm.hidden = false;
-    statusElement.textContent = "Unlock to view private admin data.";
-    return;
-  }
-  unlockForm.hidden = true;
   adminPanels[section].hidden = false;
   statusElement.textContent = section === "messages" ? "Reviewing chat messages." : "Reviewing player accounts.";
   try {
@@ -366,19 +380,76 @@ async function selectAdminSection(section) {
 }
 
 Object.entries(adminTabs).forEach(([section, tab]) => tab.addEventListener("click", () => selectAdminSection(section)));
-unlockForm.addEventListener("submit", async (event) => {
+requestForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  gateStatus.textContent = "Sending a code to admin@retrorun.win...";
   try {
-    const data = await callModerationApi("/api/moderation/session", { password: unlockPassword.value });
-    unlockPassword.value = "";
+    const data = await callModerationApi("/api/moderation/code/request");
+    challengeId = data.challengeId;
+    verificationToken = "";
+    showGate("code", "Code sent. Check admin@retrorun.win and enter it below.");
+    document.getElementById("adminCode").focus();
+  } catch (error) {
+    gateStatus.textContent = error.message;
+  }
+});
+
+document.getElementById("adminResendCode").addEventListener("click", () => {
+  challengeId = "";
+  verificationToken = "";
+  document.getElementById("adminCode").value = "";
+  showGate("email", "Request a new code when the cooldown has passed.");
+});
+
+codeForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  gateStatus.textContent = "Checking verification code...";
+  try {
+    const data = await callModerationApi("/api/moderation/code/verify", {
+      challengeId, code: document.getElementById("adminCode").value.trim(),
+    });
+    verificationToken = data.verificationToken;
+    document.getElementById("adminCode").value = "";
+    showGate("password", "Email verified. Enter your moderation password to continue.");
+    document.getElementById("adminPassword").focus();
+  } catch (error) {
+    gateStatus.textContent = error.message;
+  }
+});
+
+passwordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  gateStatus.textContent = "Opening secure workspace...";
+  const password = document.getElementById("adminPassword");
+  try {
+    const data = await callModerationApi("/api/moderation/session", {
+      verificationToken, password: password.value,
+    });
+    password.value = "";
     if (!data) return;
+    verificationToken = "";
+    challengeId = "";
     adminToken = data.token;
     adminExpiresAt = data.expiresAt;
-    await selectAdminSection(adminSection);
+    adminGate.hidden = true;
+    adminWorkspace.hidden = false;
+    adminSignOut.hidden = false;
+    await startModerationInbox();
   } catch (error) {
-    unlockPassword.value = "";
-    statusElement.textContent = error.message;
+    password.value = "";
+    gateStatus.textContent = error.message;
   }
+});
+
+adminSignOut.addEventListener("click", async () => {
+  try {
+    await callModerationApi("/api/moderation/session/revoke");
+  } catch {
+    // A stale session is already unusable; always clear the local copy.
+  }
+  challengeId = "";
+  verificationToken = "";
+  showGate("email", "Admin locked. Request a new code to return.");
 });
 
 document.getElementById("adminChannel").addEventListener("change", () => {
