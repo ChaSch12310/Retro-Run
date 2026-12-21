@@ -9208,6 +9208,22 @@ body.retro-keyboard-open textarea:read-only {
   border-left-width: 4px;
 }
 
+.admin-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-card-actions button {
+  width: auto;
+}
+
+.admin-panel-note {
+  color: var(--admin-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
 .admin-confirm {
   width: min(460px, calc(100% - 28px));
   max-width: none;
@@ -9266,11 +9282,12 @@ body.retro-keyboard-open textarea:read-only {
 
   .admin-tabs {
     display: flex;
+    flex-wrap: wrap;
     margin: 0;
   }
 
   .admin-tab {
-    flex: 1 1 0;
+    flex: 1 1 100px;
     text-align: center;
   }
 

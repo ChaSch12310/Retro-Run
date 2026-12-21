@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261221-admin-overview" />
+    <link rel="stylesheet" href="styles.css?v=20261221-admin-actions" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -48,6 +48,7 @@
               <button id="adminReportsTab" class="admin-tab" type="button">Reports</button>
               <button id="adminMessagesTab" class="admin-tab" type="button">Messages</button>
               <button id="adminAccountsTab" class="admin-tab" type="button">Accounts</button>
+              <button id="adminActivityTab" class="admin-tab" type="button">Activity</button>
             </nav>
             <p>Moderate with care. Private chats are shown here only for safety review.</p>
           </aside>
@@ -122,6 +123,20 @@
           </div>
         </section>
 
+        <section id="adminActivityPanel" class="admin-panel" hidden>
+          <div class="moderation-inbox-heading">
+            <div><span class="eyebrow">Audit Trail</span><h2>Admin Activity</h2></div>
+            <strong id="adminActivityCount">0 actions</strong>
+          </div>
+          <p class="admin-panel-note">Recent account, post, and report actions. This history cannot be edited here.</p>
+          <div id="adminActivityList" class="admin-list"></div>
+          <div class="admin-pagination">
+            <button id="adminActivityPrevious" class="secondary-button" type="button">Previous</button>
+            <span id="adminActivityPage"></span>
+            <button id="adminActivityNext" class="secondary-button" type="button">Next</button>
+          </div>
+        </section>
+
         <section id="moderationInbox" class="moderation-inbox" hidden>
           <div class="moderation-inbox-heading">
             <div>
@@ -162,6 +177,7 @@
           </div>
           <dl id="moderationDetails" class="moderation-details"></dl>
           <div id="moderationActions" class="moderation-actions" hidden>
+            <button id="moderationReviewButton" class="secondary-button" type="button">Mark Reviewed</button>
             <button id="moderationRemoveButton" class="secondary-button danger-button" type="button">
               Take Down Post
             </button>
@@ -185,6 +201,6 @@
         </form>
       </dialog>
     </main>
-    <script src="moderation.js?v=20261221-admin-overview"></script>
+    <script src="moderation.js?v=20261221-admin-actions"></script>
   </body>
 </html>

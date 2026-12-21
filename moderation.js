@@ -15,12 +15,14 @@ const detailsElement = document.getElementById("moderationDetails");
 const actionsElement = document.getElementById("moderationActions");
 const removeButton = document.getElementById("moderationRemoveButton");
 const banButton = document.getElementById("moderationBanButton");
+const reviewButton = document.getElementById("moderationReviewButton");
 const backButton = document.getElementById("moderationBackButton");
 const adminTabs = {
   overview: document.getElementById("adminOverviewTab"),
   reports: document.getElementById("adminReportsTab"),
   messages: document.getElementById("adminMessagesTab"),
   accounts: document.getElementById("adminAccountsTab"),
+  activity: document.getElementById("adminActivityTab"),
 };
 const adminGate = document.getElementById("adminGate");
 const adminWorkspace = document.getElementById("adminWorkspace");
@@ -32,15 +34,18 @@ const adminPanels = {
   overview: document.getElementById("adminOverviewPanel"),
   messages: document.getElementById("adminMessagesPanel"),
   accounts: document.getElementById("adminAccountsPanel"),
+  activity: document.getElementById("adminActivityPanel"),
 };
 const messagesList = document.getElementById("adminMessagesList");
 const accountsList = document.getElementById("adminAccountsList");
+const activityList = document.getElementById("adminActivityList");
 let adminToken = "";
 let adminExpiresAt = 0;
 let adminSection = "overview";
 let messageStatus = "live";
 let messageOffset = 0;
 let accountOffset = 0;
+let activityOffset = 0;
 let accountQuery = "";
 
 function addDetail(label, value) {
@@ -76,10 +81,11 @@ function renderReport(report) {
   addDetail(
     "Actions taken",
     report.actions.length
-      ? report.actions.map((action) => action.action === "ban-account" ? "Account banned" : "Post removed").join(", ")
+      ? report.actions.map((action) => ({ "ban-account": "Account banned", "remove-message": "Post removed", "mark-reviewed": "Reviewed" })[action.action] || action.action).join(", ")
       : "None"
   );
-  actionsElement.hidden = report.type !== "player";
+  actionsElement.hidden = false;
+  reviewButton.disabled = report.actions.length > 0;
   removeButton.hidden = report.type !== "player";
   banButton.hidden = report.type !== "player";
   removeButton.disabled = !report.canRemove;
@@ -209,7 +215,7 @@ function showInbox() {
 }
 
 async function performAction(action) {
-  const label = action === "ban-account" ? "ban this account" : "take down this post";
+  const label = action === "ban-account" ? "ban this account" : action === "mark-reviewed" ? "mark this report reviewed" : "take down this post";
   if (!await confirmAdminAction(label)) return;
   statusElement.textContent = "Applying moderation action...";
   try {
@@ -223,7 +229,7 @@ async function performAction(action) {
       inboxPanel.hidden = true;
       statusElement.textContent = action === "ban-account"
         ? "Account banned. All of its active sign-ins were ended."
-        : "Post taken down.";
+        : action === "mark-reviewed" ? "Report marked reviewed." : "Post taken down.";
     }
   } catch (error) {
     statusElement.textContent = error.message;
@@ -232,6 +238,7 @@ async function performAction(action) {
 
 removeButton.addEventListener("click", () => performAction("remove-message"));
 banButton.addEventListener("click", () => performAction("ban-account"));
+reviewButton.addEventListener("click", () => performAction("mark-reviewed"));
 backButton.addEventListener("click", showInbox);
 
 async function startModerationInbox() {
@@ -304,7 +311,7 @@ async function adminRead(path, filters) {
 
 function setPageControls(prefix, offset, data) {
   document.getElementById(`${prefix}Previous`).disabled = offset === 0;
-  document.getElementById(`${prefix}Next`).disabled = offset + (data.messages?.length || data.users?.length || 0) >= data.total;
+  document.getElementById(`${prefix}Next`).disabled = offset + (data.messages?.length || data.users?.length || data.actions?.length || 0) >= data.total;
   document.getElementById(`${prefix}Page`).textContent = `${data.total ? offset + 1 : 0}-${Math.min(offset + data.pageSize, data.total)} of ${data.total}`;
 }
 
@@ -314,10 +321,16 @@ async function directAction(action, targetId, description) {
   try {
     const data = await callModerationApi("/api/moderation/direct-action", {
       action,
-      ...(action === "ban-account" ? { userId: targetId } : { messageId: targetId }),
+      ...(["ban-account", "unban-account", "revoke-sessions"].includes(action) ? { userId: targetId } : { messageId: targetId }),
     });
     if (!data) return;
-    statusElement.textContent = action === "ban-account" ? "Account banned." : "Post taken down and archived.";
+    statusElement.textContent = ({
+      "ban-account": "Account banned.",
+      "unban-account": "Account unbanned.",
+      "revoke-sessions": "Player signed out on all devices.",
+      "remove-message": "Post taken down and archived.",
+      "restore-message": "Post restored to its original chat.",
+    })[action];
     if (adminSection === "messages") await loadAdminMessages();
     else await loadAdminAccounts();
   } catch (error) {
@@ -345,12 +358,11 @@ async function loadAdminMessages() {
     card.append(heading, adminText("p", message.body));
     if (message.conversation) card.append(adminText("small", `Chat: ${message.conversation}`));
     if (message.deletedAt) card.append(adminText("small", `Taken down: ${new Date(message.deletedAt).toLocaleString()}`));
-    if (messageStatus === "live") {
-      const remove = adminText("button", "Take Down Post", "secondary-button danger-button");
-      remove.type = "button";
-      remove.addEventListener("click", () => directAction("remove-message", message.id, "take down this post"));
-      card.append(remove);
-    }
+    const action = messageStatus === "live" ? "remove-message" : "restore-message";
+    const button = adminText("button", messageStatus === "live" ? "Take Down Post" : "Restore Post", "secondary-button" + (messageStatus === "live" ? " danger-button" : ""));
+    button.type = "button";
+    button.addEventListener("click", () => directAction(action, message.id, messageStatus === "live" ? "take down this post" : "restore this post to its original chat"));
+    card.append(button);
     messagesList.append(card);
   }
   setPageControls("adminMessages", messageOffset, data);
@@ -368,15 +380,45 @@ async function loadAdminAccounts() {
     heading.className = "admin-list-heading";
     heading.append(adminText("strong", `${user.username} (@${user.tag})`), adminText("span", user.banned ? "Banned" : "Active"));
     card.append(heading, adminText("small", `Joined ${new Date(user.createdAt).toLocaleDateString()}`));
+    const actions = document.createElement("div");
+    actions.className = "admin-card-actions";
+    const accountAction = user.banned ? "unban-account" : "ban-account";
+    const accountButton = adminText("button", user.banned ? "Unban" : "Ban Account", "secondary-button" + (user.banned ? "" : " danger-button"));
+    accountButton.type = "button";
+    accountButton.addEventListener("click", () => directAction(accountAction, user.id, `${user.banned ? "unban" : "ban"} @${user.tag}`));
+    actions.append(accountButton);
     if (!user.banned) {
-      const ban = adminText("button", "Ban Account", "secondary-button danger-button");
-      ban.type = "button";
-      ban.addEventListener("click", () => directAction("ban-account", user.id, `ban @${user.tag}`));
-      card.append(ban);
+      const revoke = adminText("button", "Sign Out Devices", "secondary-button");
+      revoke.type = "button";
+      revoke.addEventListener("click", () => directAction("revoke-sessions", user.id, `sign @${user.tag} out on all devices`));
+      actions.append(revoke);
     }
+    card.append(actions);
     accountsList.append(card);
   }
   setPageControls("adminAccounts", accountOffset, data);
+}
+
+async function loadAdminActivity() {
+  const data = await adminRead("/api/moderation/activity", { offset: activityOffset });
+  document.getElementById("adminActivityCount").textContent = `${data.total} actions`;
+  activityList.replaceChildren();
+  if (!data.actions.length) appendEmpty(activityList, "No admin actions recorded yet.");
+  for (const action of data.actions) {
+    const card = document.createElement("article");
+    card.className = "admin-list-card";
+    const title = ({
+      "ban-account": "Account banned", "unban-account": "Account unbanned",
+      "revoke-sessions": "Sessions ended", "remove-message": "Post removed",
+      "restore-message": "Post restored", "mark-reviewed": "Report reviewed",
+    })[action.action] || action.action;
+    card.append(adminText("strong", title), adminText("small", `${action.source === "report" ? "Report action" : "Direct action"} · ${new Date(action.createdAt).toLocaleString()}`));
+    if (action.reportId) card.append(adminText("small", `Report ${action.reportId.slice(0, 8)}`));
+    if (action.targetUserId) card.append(adminText("small", `Account ${action.targetUserId.slice(0, 8)}`));
+    if (action.messageId) card.append(adminText("small", `Post ${action.messageId.slice(0, 8)}`));
+    activityList.append(card);
+  }
+  setPageControls("adminActivity", activityOffset, data);
 }
 
 async function selectAdminSection(section) {
@@ -409,10 +451,11 @@ async function selectAdminSection(section) {
     return;
   }
   adminPanels[section].hidden = false;
-  statusElement.textContent = section === "messages" ? "Reviewing chat messages." : "Reviewing player accounts.";
+  statusElement.textContent = section === "messages" ? "Reviewing chat messages." : section === "accounts" ? "Reviewing player accounts." : "Reviewing admin activity.";
   try {
     if (section === "messages") await loadAdminMessages();
-    else await loadAdminAccounts();
+    else if (section === "accounts") await loadAdminAccounts();
+    else await loadAdminActivity();
   } catch (error) {
     statusElement.textContent = error.message;
   }
@@ -481,10 +524,12 @@ document.getElementById("adminAccountSearchForm").addEventListener("submit", (ev
 for (const [id, section, step] of [
   ["adminMessagesPrevious", "messages", -1], ["adminMessagesNext", "messages", 1],
   ["adminAccountsPrevious", "accounts", -1], ["adminAccountsNext", "accounts", 1],
+  ["adminActivityPrevious", "activity", -1], ["adminActivityNext", "activity", 1],
 ]) {
   document.getElementById(id).addEventListener("click", () => {
     if (section === "messages") messageOffset = Math.max(0, messageOffset + step * 50);
-    else accountOffset = Math.max(0, accountOffset + step * 50);
+    else if (section === "accounts") accountOffset = Math.max(0, accountOffset + step * 50);
+    else activityOffset = Math.max(0, activityOffset + step * 50);
     selectAdminSection(section);
   });
 }

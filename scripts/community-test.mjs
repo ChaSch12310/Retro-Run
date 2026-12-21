@@ -617,9 +617,12 @@ try {
   })).json();
   assert.equal(deletedGroup.total, 1);
   assert.equal(deletedGroup.messages[0].body, "Unreported group message");
+  assert.equal((await api("/api/moderation/direct-action", {
+    method: "POST", body: { token, action: "restore-message", messageId: groupMessage.id },
+  })).status, 200);
   assert.equal((await (await api(`/api/friend-chats/messages?conversationId=${groupConversation.id}`, {
     cookie: aliceCookie,
-  })).json()).messages.length, 0);
+  })).json()).messages.length, 1, "Restored group post must return to its original chat.");
   assert.equal((await (await api(`/api/friend-chats/messages?conversationId=${directConversation.id}`, {
     cookie: bobCookie,
   })).json()).messages.length, 0);
@@ -635,6 +638,22 @@ try {
     method: "POST", body: { token, query: "charlie" },
   })).json();
   assert.equal(bannedSearch.users[0].banned, true);
+  assert.equal((await api("/api/moderation/direct-action", {
+    method: "POST", body: { token, action: "unban-account", userId: accountSearch.users[0].id },
+  })).status, 200);
+  const unbannedSearch = await (await api("/api/moderation/accounts", {
+    method: "POST", body: { token, query: "charlie" },
+  })).json();
+  assert.equal(unbannedSearch.users[0].banned, false);
+  const signedBackIn = await api("/api/auth/signin", {
+    method: "POST", body: { tag: "charlie_chat", password: "test-password-42" },
+  });
+  assert.equal(signedBackIn.status, 200);
+  const newCharlieCookie = signedBackIn.headers.get("set-cookie").split(";")[0];
+  assert.equal((await api("/api/moderation/direct-action", {
+    method: "POST", body: { token, action: "revoke-sessions", userId: accountSearch.users[0].id },
+  })).status, 200);
+  assert.deepEqual(await (await api("/api/auth/session", { cookie: newCharlieCookie })).json(), { authenticated: false });
   assert.equal((await api("/api/moderation/messages", {
     method: "POST", body: { token: "not-a-session", channel: "direct" },
   })).status, 403);
@@ -674,6 +693,22 @@ try {
     cookie: bobCookie,
   })).json();
   assert.equal(searchAfterBan.players.length, 0);
+
+  const reviewed = await api("/api/moderation/action", {
+    method: "POST", body: { token, reportId: issueReportData.reportId, action: "mark-reviewed" },
+  });
+  assert.equal(reviewed.status, 200);
+  assert.equal((await reviewed.json()).report.actions[0].action, "mark-reviewed");
+  const activity = await (await api("/api/moderation/activity", {
+    method: "POST", body: { token },
+  })).json();
+  assert.ok(activity.actions.some((entry) => entry.action === "restore-message"));
+  assert.ok(activity.actions.some((entry) => entry.action === "unban-account"));
+  assert.ok(activity.actions.some((entry) => entry.action === "revoke-sessions"));
+  assert.ok(activity.actions.some((entry) => entry.action === "mark-reviewed"));
+  assert.equal((await api("/api/moderation/activity", {
+    method: "POST", body: {},
+  })).status, 403);
 
   assert.equal((await api("/api/moderation/session/revoke", {
     method: "POST", body: { token },

@@ -1739,6 +1739,53 @@ export class AccountStore {
       );
       return jsonResponse({ completed: true });
     }
+    if (action === "restore-message") {
+      const messageId = String(body.messageId || "");
+      if (!/^[a-f0-9-]{20,50}$/i.test(messageId)) return errorResponse("Choose a valid message.");
+      const message = this.one("SELECT * FROM deleted_messages WHERE id = ?", messageId);
+      if (!message) return errorResponse("That removed message was not found.", 404);
+      if (message.channel === "public") {
+        this.sql.exec(
+          "INSERT INTO chat_messages (id, user_id, username, body, created_at) VALUES (?, ?, ?, ?, ?)",
+          message.id, message.user_id, message.username, message.body, message.created_at
+        );
+      } else {
+        if (!this.one("SELECT id FROM friend_conversations WHERE id = ?", message.conversation_id)) {
+          return errorResponse("The original conversation no longer exists.", 409);
+        }
+        this.sql.exec(
+          "INSERT INTO friend_messages (id, conversation_id, user_id, username, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+          message.id, message.conversation_id, message.user_id, message.username, message.body, message.created_at
+        );
+      }
+      this.sql.exec("DELETE FROM deleted_messages WHERE id = ?", messageId);
+      this.sql.exec(
+        "INSERT INTO admin_actions (id, action, target_user_id, message_id, channel, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        crypto.randomUUID(), action, message.user_id, message.id, message.channel, Date.now()
+      );
+      return jsonResponse({ completed: true });
+    }
+    if (action === "unban-account" || action === "revoke-sessions") {
+      const userId = String(body.userId || "");
+      if (!/^[a-f0-9-]{20,50}$/i.test(userId)) return errorResponse("Choose a valid account.");
+      const target = this.one("SELECT id, username, banned_at FROM users WHERE id = ?", userId);
+      if (!target) return errorResponse("That account was not found.", 404);
+      if (target.id === access.moderatorId
+        || target.username === normalizeUsername(this.env.MODERATION_ADMIN_TAG || "creator")) {
+        return errorResponse("The moderation account cannot act on itself.", 403);
+      }
+      if (action === "unban-account") {
+        if (!Number(target.banned_at)) return errorResponse("That account is not banned.", 409);
+        this.sql.exec("UPDATE users SET banned_at = 0, ban_reason = '' WHERE id = ?", userId);
+      } else {
+        this.sql.exec("DELETE FROM sessions WHERE user_id = ?", userId);
+      }
+      this.sql.exec(
+        "INSERT INTO admin_actions (id, action, target_user_id, message_id, channel, created_at) VALUES (?, ?, ?, NULL, NULL, ?)",
+        crypto.randomUUID(), action, userId, Date.now()
+      );
+      return jsonResponse({ completed: true });
+    }
     if (action === "ban-account") {
       const userId = String(body.userId || "");
       if (!/^[a-f0-9-]{20,50}$/i.test(userId)) return errorResponse("Choose a valid account.");
@@ -1758,6 +1805,34 @@ export class AccountStore {
       return jsonResponse({ completed: true });
     }
     return errorResponse("Choose a valid moderation action.");
+  }
+
+  async handleAdminActivity(request) {
+    const body = await readJson(request);
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
+    const offset = Number(body.offset || 0);
+    if (!Number.isSafeInteger(offset) || offset < 0) return errorResponse("Invalid activity page.");
+    const total = Number(this.one(
+      "SELECT (SELECT COUNT(*) FROM admin_actions) + (SELECT COUNT(*) FROM moderation_actions) AS count"
+    )?.count) || 0;
+    const actions = this.sql.exec(
+      `SELECT action, target_user_id, message_id, created_at, 'direct' AS source, NULL AS report_id
+       FROM admin_actions
+       UNION ALL
+       SELECT action, target_user_id, message_id, created_at, 'report' AS source, report_id
+       FROM moderation_actions
+       ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+      ADMIN_PAGE_SIZE, offset
+    ).toArray().map((entry) => ({
+      action: entry.action,
+      targetUserId: entry.target_user_id,
+      messageId: entry.message_id,
+      reportId: entry.report_id,
+      source: entry.source,
+      createdAt: Number(entry.created_at),
+    }));
+    return jsonResponse({ actions, total, offset, pageSize: ADMIN_PAGE_SIZE });
   }
 
   async handleModerationReport(request) {
@@ -1804,7 +1879,7 @@ export class AccountStore {
     );
     if (!source) return errorResponse("That report was not found.", 404);
     const action = String(body.action || "");
-    if (!new Set(["ban-account", "remove-message"]).has(action)) {
+    if (!new Set(["ban-account", "remove-message", "mark-reviewed"]).has(action)) {
       return errorResponse("Choose a valid moderation action.");
     }
     const existing = this.one(
@@ -1813,7 +1888,9 @@ export class AccountStore {
       action
     );
     if (existing) return jsonResponse({ completed: true, report: this.moderationReport(reportId) });
-    if (action === "ban-account") {
+    if (action === "mark-reviewed") {
+      // Closing a report does not change the reported account or message.
+    } else if (action === "ban-account") {
       if (!source.target_user_id) return errorResponse("This report has no player account to ban.", 409);
       if (source.target_user_id === access.moderatorId) {
         return errorResponse("The moderation account cannot ban itself.", 403);
@@ -2077,6 +2154,9 @@ export class AccountStore {
       }
       if (url.pathname === "/api/moderation/accounts" && request.method === "POST") {
         return await this.handleAdminAccounts(request);
+      }
+      if (url.pathname === "/api/moderation/activity" && request.method === "POST") {
+        return await this.handleAdminActivity(request);
       }
       if (url.pathname === "/api/moderation/direct-action" && request.method === "POST") {
         return await this.handleAdminDirectAction(request);
