@@ -9218,6 +9218,118 @@ body.retro-keyboard-open textarea:read-only {
   width: auto;
 }
 
+.moderation-page.admin-accounts-fullscreen .moderation-shell {
+  width: calc(100% - clamp(16px, 3vw, 52px));
+  max-width: none;
+}
+
+.moderation-page.admin-accounts-fullscreen .admin-workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.moderation-page.admin-accounts-fullscreen .admin-workspace[hidden] {
+  display: none;
+}
+
+.moderation-page.admin-accounts-fullscreen .admin-sidebar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.moderation-page.admin-accounts-fullscreen .admin-sidebar p {
+  display: none;
+}
+
+.moderation-page.admin-accounts-fullscreen .admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.moderation-page.admin-accounts-fullscreen .admin-tab {
+  width: auto;
+}
+
+.moderation-page.admin-accounts-fullscreen #adminAccountsList {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: none;
+  padding: 12px;
+  overflow: visible;
+}
+
+.admin-account-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 16px;
+  color: var(--admin-muted);
+  font-size: 0.8rem;
+}
+
+.admin-account-toolbar label {
+  color: #fff4d0;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.admin-account-toolbar select {
+  padding: 9px 12px;
+  color: #10263a;
+  background: #fff9e7;
+  border: 2px solid #07131f;
+  font: 800 0.85rem/1.2 "Trebuchet MS", sans-serif;
+}
+
+.admin-account-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-account-counts span {
+  padding: 6px 8px;
+  color: var(--admin-muted);
+  background: #10283d;
+  border: 1px solid var(--admin-line);
+  font-size: 0.74rem;
+}
+
+.admin-account-counts strong {
+  color: var(--admin-gold);
+}
+
+.admin-confirm.admin-delete-dialog {
+  width: min(560px, calc(100% - 24px));
+  border-color: #ff8c83;
+}
+
+.admin-delete-dialog form {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-delete-dialog label {
+  color: var(--admin-gold);
+  font: 900 0.75rem/1.2 "Arial Black", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.admin-delete-dialog input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  color: #10263a;
+  background: #fff9e7;
+  border: 3px solid #07131f;
+  font: 800 1rem/1.2 "Trebuchet MS", sans-serif;
+}
+
+#adminDeleteStatus:not(:empty) {
+  color: #ff9c91;
+}
+
 .admin-panel-note {
   color: var(--admin-muted);
   font-size: 0.82rem;
@@ -9289,6 +9401,14 @@ body.retro-keyboard-open textarea:read-only {
   .admin-tab {
     flex: 1 1 100px;
     text-align: center;
+  }
+
+  .moderation-page.admin-accounts-fullscreen .admin-sidebar {
+    display: block;
+  }
+
+  .moderation-page.admin-accounts-fullscreen #adminAccountsList {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-overview-stats {

@@ -65,6 +65,17 @@ const store = new AccountStore(
   {
     storage: {
       sql,
+      transactionSync(callback) {
+        database.exec("BEGIN");
+        try {
+          const result = callback();
+          database.exec("COMMIT");
+          return result;
+        } catch (error) {
+          database.exec("ROLLBACK");
+          throw error;
+        }
+      },
       async getAlarm() { return null; },
       async setAlarm() {},
     },
@@ -598,6 +609,11 @@ try {
   })).json();
   assert.equal(accountSearch.total, 1);
   assert.equal(accountSearch.users[0].tag, "charlie_chat");
+  assert.equal(typeof accountSearch.users[0].saves, "number");
+  assert.equal(typeof accountSearch.users[0].posts, "number");
+  assert.equal((await api("/api/moderation/accounts", {
+    method: "POST", body: { token, status: "invalid" },
+  })).status, 400);
   assert.equal((await api("/api/moderation/direct-action", {
     method: "POST", body: { action: "remove-message", messageId: privateMessage.id, password: "wrong-password" },
   })).status, 403);
@@ -709,6 +725,41 @@ try {
   assert.equal((await api("/api/moderation/activity", {
     method: "POST", body: {},
   })).status, 403);
+
+  assert.equal((await api("/api/moderation/account/delete", {
+    method: "POST", body: { userId: accountSearch.users[0].id, confirmTag: "charlie_chat", password: "test-moderation-password" },
+  })).status, 403, "Account deletion must require an admin session.");
+  assert.equal((await api("/api/moderation/account/delete", {
+    method: "POST", body: { token, userId: accountSearch.users[0].id, confirmTag: "wrong", password: "test-moderation-password" },
+  })).status, 400, "Account deletion must require the exact tag.");
+  assert.equal((await api("/api/moderation/account/delete", {
+    method: "POST", body: { token, userId: accountSearch.users[0].id, confirmTag: "charlie_chat", password: "wrong" },
+  })).status, 401, "Account deletion must require the admin password again.");
+  sql.exec("INSERT INTO saves (user_id, payload, updated_at) VALUES (?, ?, ?)", accountSearch.users[0].id, "{}", Date.now());
+  sql.exec(
+    `INSERT INTO leaderboard_entries
+     (id, user_id, username, client_entry_id, played_at, submitted_at, publish_at,
+      game_id, game_name, season, week, game_score, player_score, franchise_score)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    crypto.randomUUID(), accountSearch.users[0].id, "Charlie Runner", "delete-test",
+    Date.now(), Date.now(), Date.now(), "gridiron", "Gridiron Dash", 1, 1, 100, 100, 100
+  );
+  assert.equal((await api("/api/moderation/account/delete", {
+    method: "POST", body: { token, userId: accountSearch.users[0].id, confirmTag: "charlie_chat", password: "test-moderation-password" },
+  })).status, 200);
+  assert.equal((await (await api("/api/moderation/accounts", {
+    method: "POST", body: { token, query: "charlie" },
+  })).json()).total, 0);
+  assert.equal(Number(sql.exec("SELECT COUNT(*) AS count FROM users WHERE id = ?", accountSearch.users[0].id).toArray()[0].count), 0);
+  assert.equal(Number(sql.exec("SELECT COUNT(*) AS count FROM saves WHERE user_id = ?", accountSearch.users[0].id).toArray()[0].count), 0);
+  assert.equal(Number(sql.exec("SELECT COUNT(*) AS count FROM leaderboard_entries WHERE user_id = ?", accountSearch.users[0].id).toArray()[0].count), 0);
+  assert.equal(Number(sql.exec("SELECT COUNT(*) AS count FROM friend_messages WHERE user_id = ?", accountSearch.users[0].id).toArray()[0].count), 0);
+  assert.equal(Number(sql.exec("SELECT COUNT(*) AS count FROM friend_conversation_members WHERE user_id = ?", accountSearch.users[0].id).toArray()[0].count), 0);
+  assert.doesNotMatch(sql.exec("SELECT title FROM friend_conversations WHERE id = ?", groupConversation.id).toArray()[0].title, /charlie_chat/i);
+  assert.equal(Number(sql.exec("SELECT COUNT(*) AS count FROM follows WHERE follower_user_id = ? OR followed_user_id = ?", accountSearch.users[0].id, accountSearch.users[0].id).toArray()[0].count), 0);
+  assert.ok((await (await api("/api/moderation/activity", {
+    method: "POST", body: { token },
+  })).json()).actions.some((entry) => entry.action === "delete-account"));
 
   assert.equal((await api("/api/moderation/session/revoke", {
     method: "POST", body: { token },

@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261221-admin-actions" />
+    <link rel="stylesheet" href="styles.css?v=20261221-account-directory" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -115,6 +115,15 @@
             <input id="adminAccountQuery" type="search" maxlength="80" placeholder="Search players" />
             <button class="primary-button" type="submit">Search</button>
           </form>
+          <div class="admin-account-toolbar">
+            <label for="adminAccountStatus">Status</label>
+            <select id="adminAccountStatus">
+              <option value="all">All accounts</option>
+              <option value="active">Active</option>
+              <option value="banned">Banned</option>
+            </select>
+            <span>Browse every account, 50 per page.</span>
+          </div>
           <div id="adminAccountsList" class="admin-list"></div>
           <div class="admin-pagination">
             <button id="adminAccountsPrevious" class="secondary-button" type="button">Previous</button>
@@ -200,7 +209,24 @@
           </div>
         </form>
       </dialog>
+      <dialog id="adminDeleteDialog" class="admin-confirm admin-delete-dialog" aria-labelledby="adminDeleteTitle">
+        <form id="adminDeleteForm">
+          <span class="eyebrow">Permanent deletion</span>
+          <h2 id="adminDeleteTitle">Delete account?</h2>
+          <p id="adminDeleteDescription"></p>
+          <p>This removes the account, saves, scores, messages, and friendships. It cannot be undone. An anonymized safety record is kept.</p>
+          <label for="adminDeleteTag">Type the exact tag</label>
+          <input id="adminDeleteTag" type="text" autocomplete="off" required />
+          <label for="adminDeletePassword">Re-enter moderation password</label>
+          <input id="adminDeletePassword" type="password" autocomplete="current-password" required />
+          <p id="adminDeleteStatus" role="status"></p>
+          <div class="admin-confirm-actions">
+            <button id="adminDeleteCancel" class="secondary-button" type="button">Cancel</button>
+            <button class="primary-button danger-button" type="submit">Permanently Delete</button>
+          </div>
+        </form>
+      </dialog>
     </main>
-    <script src="moderation.js?v=20261221-admin-actions"></script>
+    <script src="moderation.js?v=20261221-account-directory"></script>
   </body>
 </html>

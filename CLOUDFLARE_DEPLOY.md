@@ -37,6 +37,12 @@ address or confirmation step.
 
 The `/admin` dashboard requires the moderation password. Failed attempts are
 rate-limited, and admin sessions expire after 15 minutes. No email code is sent.
+The Accounts tab can permanently delete a player after the admin re-enters the
+moderation password and the exact account tag. Deletion removes the player's
+account, sign-ins, saves, scores, messages, and social links in one transaction.
+Anonymized report records and a non-identifying admin action remain for safety
+review. Test deletion with a disposable preview account before using it on a
+real player; it cannot be undone from the dashboard.
 
 Account changes should first use the isolated preview service so production
 accounts are not modified during testing:

@@ -28,6 +28,7 @@ const adminGate = document.getElementById("adminGate");
 const adminWorkspace = document.getElementById("adminWorkspace");
 const adminSignOut = document.getElementById("adminSignOut");
 const confirmDialog = document.getElementById("adminConfirmDialog");
+const deleteDialog = document.getElementById("adminDeleteDialog");
 const gateStatus = document.getElementById("adminGateStatus");
 const passwordForm = document.getElementById("adminPasswordForm");
 const adminPanels = {
@@ -47,6 +48,8 @@ let messageOffset = 0;
 let accountOffset = 0;
 let activityOffset = 0;
 let accountQuery = "";
+let accountStatus = "all";
+let pendingDeleteAccount = null;
 
 function addDetail(label, value) {
   if (value === undefined || value === null || value === "") return;
@@ -163,6 +166,8 @@ function showGate(message = "Enter your moderation password to continue.") {
   adminWorkspace.hidden = true;
   adminGate.hidden = false;
   adminSignOut.hidden = true;
+  document.body.classList.remove("admin-accounts-fullscreen");
+  if (deleteDialog.open) deleteDialog.close();
   gateStatus.textContent = message;
 }
 
@@ -369,7 +374,11 @@ async function loadAdminMessages() {
 }
 
 async function loadAdminAccounts() {
-  const data = await adminRead("/api/moderation/accounts", { query: accountQuery, offset: accountOffset });
+  const data = await adminRead("/api/moderation/accounts", { query: accountQuery, status: accountStatus, offset: accountOffset });
+  if (accountOffset >= data.total && accountOffset > 0) {
+    accountOffset = Math.max(0, accountOffset - 50);
+    return loadAdminAccounts();
+  }
   document.getElementById("adminAccountsCount").textContent = `${data.total} accounts`;
   accountsList.replaceChildren();
   if (!data.users.length) appendEmpty(accountsList, "No accounts found.");
@@ -380,6 +389,15 @@ async function loadAdminAccounts() {
     heading.className = "admin-list-heading";
     heading.append(adminText("strong", `${user.username} (@${user.tag})`), adminText("span", user.banned ? "Banned" : "Active"));
     card.append(heading, adminText("small", `Joined ${new Date(user.createdAt).toLocaleDateString()}`));
+    const counts = document.createElement("div");
+    counts.className = "admin-account-counts";
+    for (const [label, value] of [["Saves", user.saves], ["Games", user.games], ["Posts", user.posts], ["Sessions", user.sessions]]) {
+      const item = document.createElement("span");
+      item.append(adminText("strong", value), document.createTextNode(` ${label}`));
+      counts.append(item);
+    }
+    card.append(counts);
+    if (user.banned && user.banReason) card.append(adminText("small", `Ban reason: ${user.banReason}`));
     const actions = document.createElement("div");
     actions.className = "admin-card-actions";
     const accountAction = user.banned ? "unban-account" : "ban-account";
@@ -393,6 +411,18 @@ async function loadAdminAccounts() {
       revoke.addEventListener("click", () => directAction("revoke-sessions", user.id, `sign @${user.tag} out on all devices`));
       actions.append(revoke);
     }
+    const remove = adminText("button", "Delete Account", "secondary-button danger-button");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      pendingDeleteAccount = user;
+      document.getElementById("adminDeleteDescription").textContent = `Permanently delete ${user.username} (@${user.tag})?`;
+      document.getElementById("adminDeleteTag").value = "";
+      document.getElementById("adminDeletePassword").value = "";
+      document.getElementById("adminDeleteStatus").textContent = "";
+      deleteDialog.showModal();
+      document.getElementById("adminDeleteTag").focus();
+    });
+    actions.append(remove);
     card.append(actions);
     accountsList.append(card);
   }
@@ -411,6 +441,7 @@ async function loadAdminActivity() {
       "ban-account": "Account banned", "unban-account": "Account unbanned",
       "revoke-sessions": "Sessions ended", "remove-message": "Post removed",
       "restore-message": "Post restored", "mark-reviewed": "Report reviewed",
+      "delete-account": "Account deleted",
     })[action.action] || action.action;
     card.append(adminText("strong", title), adminText("small", `${action.source === "report" ? "Report action" : "Direct action"} · ${new Date(action.createdAt).toLocaleString()}`));
     if (action.reportId) card.append(adminText("small", `Report ${action.reportId.slice(0, 8)}`));
@@ -427,6 +458,7 @@ async function selectAdminSection(section) {
     return;
   }
   adminSection = section;
+  document.body.classList.toggle("admin-accounts-fullscreen", section === "accounts");
   for (const [name, tab] of Object.entries(adminTabs)) {
     tab.classList.toggle("active", name === section);
     if (name === section) tab.setAttribute("aria-current", "page");
@@ -520,6 +552,41 @@ document.getElementById("adminAccountSearchForm").addEventListener("submit", (ev
   accountQuery = document.getElementById("adminAccountQuery").value.trim();
   accountOffset = 0;
   selectAdminSection("accounts");
+});
+document.getElementById("adminAccountStatus").addEventListener("change", (event) => {
+  accountStatus = event.target.value;
+  accountOffset = 0;
+  selectAdminSection("accounts");
+});
+document.getElementById("adminDeleteCancel").addEventListener("click", () => deleteDialog.close());
+deleteDialog.addEventListener("close", () => {
+  pendingDeleteAccount = null;
+  document.getElementById("adminDeletePassword").value = "";
+});
+document.getElementById("adminDeleteForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!pendingDeleteAccount) return;
+  const tag = document.getElementById("adminDeleteTag").value.trim().replace(/^@/, "");
+  const password = document.getElementById("adminDeletePassword");
+  const status = document.getElementById("adminDeleteStatus");
+  if (tag.toLowerCase() !== pendingDeleteAccount.tag.toLowerCase()) {
+    status.textContent = "The tag does not match. Nothing was deleted.";
+    return;
+  }
+  status.textContent = "Deleting account...";
+  try {
+    const data = await callModerationApi("/api/moderation/account/delete", {
+      userId: pendingDeleteAccount.id, confirmTag: tag, password: password.value,
+    });
+    if (!data) return;
+    deleteDialog.close();
+    statusElement.textContent = "Account permanently deleted. An anonymized audit entry remains.";
+    await loadAdminAccounts();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    password.value = "";
+  }
 });
 for (const [id, section, step] of [
   ["adminMessagesPrevious", "messages", -1], ["adminMessagesNext", "messages", 1],

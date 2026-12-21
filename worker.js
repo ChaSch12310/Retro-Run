@@ -1679,20 +1679,112 @@ export class AccountStore {
     const access = await this.requireAdminSession(body);
     if (access.response) return access.response;
     const query = String(body.query || "").trim().slice(0, 80);
+    const status = String(body.status || "all");
     const offset = Number(body.offset || 0);
-    if (!Number.isSafeInteger(offset) || offset < 0) return errorResponse("Invalid account page.");
-    const where = "instr(lower(username), lower(?)) > 0 OR instr(lower(COALESCE(display_name, '')), lower(?)) > 0";
-    const total = Number(this.one(`SELECT COUNT(*) AS count FROM users WHERE ${where}`, query, query)?.count) || 0;
+    if (!Number.isSafeInteger(offset) || offset < 0 || !["all", "active", "banned"].includes(status)) {
+      return errorResponse("Invalid account filter.");
+    }
+    const where = `(instr(lower(username), lower(?)) > 0 OR instr(lower(COALESCE(display_name, '')), lower(?)) > 0)
+      AND (? = 'all' OR (? = 'banned' AND banned_at > 0) OR (? = 'active' AND banned_at = 0))`;
+    const total = Number(this.one(`SELECT COUNT(*) AS count FROM users WHERE ${where}`, query, query, status, status, status)?.count) || 0;
     const users = this.sql.exec(
       `SELECT id, username AS tag, COALESCE(NULLIF(display_name, ''), username) AS username,
-              banned_at, created_at FROM users WHERE ${where}
+              banned_at, ban_reason, created_at,
+              (SELECT COUNT(*) FROM saves WHERE user_id = users.id) AS saves_count,
+              (SELECT COUNT(*) FROM leaderboard_entries WHERE user_id = users.id) AS games_count,
+              (SELECT COUNT(*) FROM chat_messages WHERE user_id = users.id)
+                + (SELECT COUNT(*) FROM friend_messages WHERE user_id = users.id) AS posts_count,
+              (SELECT COUNT(*) FROM sessions WHERE user_id = users.id AND expires_at > ?) AS sessions_count
+       FROM users WHERE ${where}
        ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      query, query, ADMIN_PAGE_SIZE, offset
+      Date.now(), query, query, status, status, status, ADMIN_PAGE_SIZE, offset
     ).toArray().map((user) => ({
       id: user.id, tag: user.tag, username: user.username,
-      banned: Number(user.banned_at) > 0, createdAt: Number(user.created_at),
+      banned: Number(user.banned_at) > 0, banReason: user.ban_reason || "",
+      createdAt: Number(user.created_at), saves: Number(user.saves_count),
+      games: Number(user.games_count), posts: Number(user.posts_count),
+      sessions: Number(user.sessions_count),
     }));
     return jsonResponse({ users, total, offset, pageSize: ADMIN_PAGE_SIZE });
+  }
+
+  async handleAdminDeleteAccount(request) {
+    const body = await readJson(request);
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
+    const userId = String(body.userId || "");
+    if (!/^[a-f0-9-]{20,50}$/i.test(userId)) return errorResponse("Choose a valid account.");
+    const target = this.one("SELECT id, username FROM users WHERE id = ?", userId);
+    if (!target) return errorResponse("That account was not found.", 404);
+    const adminTag = normalizeUsername(this.env.MODERATION_ADMIN_TAG || "creator");
+    if (target.id === access.moderatorId || target.username === adminTag) {
+      return errorResponse("The moderation account cannot delete itself.", 403);
+    }
+    if (String(body.confirmTag || "").trim().replace(/^@/, "").toLowerCase() !== target.username.toLowerCase()) {
+      return errorResponse("Type the exact account tag to confirm deletion.", 400);
+    }
+    const authentication = await this.authenticateModerator(request, body);
+    if (authentication.response) return authentication.response;
+
+    this.ctx.storage.transactionSync(() => {
+      const directIds = this.sql.exec(
+        `SELECT conversations.id FROM friend_conversations AS conversations
+         JOIN friend_conversation_members AS members ON members.conversation_id = conversations.id
+         WHERE members.user_id = ? AND conversations.conversation_type = 'direct'`, userId
+      ).toArray().map((entry) => entry.id);
+      const emptyGroupIds = this.sql.exec(
+        `SELECT conversations.id FROM friend_conversations AS conversations
+         JOIN friend_conversation_members AS members ON members.conversation_id = conversations.id
+         WHERE members.user_id = ? AND conversations.conversation_type = 'group'
+           AND (SELECT COUNT(*) FROM friend_conversation_members WHERE conversation_id = conversations.id) = 1`, userId
+      ).toArray().map((entry) => entry.id);
+      const groupTitles = this.sql.exec(
+        `SELECT conversations.id, conversations.title FROM friend_conversations AS conversations
+         JOIN friend_conversation_members AS members ON members.conversation_id = conversations.id
+         WHERE members.user_id = ? AND conversations.conversation_type = 'group'`, userId
+      ).toArray();
+      for (const conversationId of directIds) {
+        this.sql.exec("DELETE FROM friend_messages WHERE conversation_id = ?", conversationId);
+        this.sql.exec("DELETE FROM deleted_messages WHERE conversation_id = ?", conversationId);
+        this.sql.exec("DELETE FROM friend_conversation_members WHERE conversation_id = ?", conversationId);
+        this.sql.exec("DELETE FROM friend_conversations WHERE id = ?", conversationId);
+      }
+      this.sql.exec("DELETE FROM friend_messages WHERE user_id = ?", userId);
+      this.sql.exec("DELETE FROM deleted_messages WHERE user_id = ?", userId);
+      this.sql.exec("DELETE FROM friend_conversation_members WHERE user_id = ?", userId);
+      for (const group of groupTitles) {
+        const remaining = group.title.split(", ").filter((tag) => tag.toLowerCase() !== `@${target.username.toLowerCase()}`);
+        this.sql.exec("UPDATE friend_conversations SET title = ? WHERE id = ?", remaining.join(", ") || "Group chat", group.id);
+      }
+      for (const conversationId of emptyGroupIds) {
+        this.sql.exec("DELETE FROM friend_messages WHERE conversation_id = ?", conversationId);
+        this.sql.exec("DELETE FROM deleted_messages WHERE conversation_id = ?", conversationId);
+        this.sql.exec("DELETE FROM friend_conversations WHERE id = ?", conversationId);
+      }
+      this.sql.exec("UPDATE friend_conversations SET created_by = 'deleted' WHERE created_by = ?", userId);
+      this.sql.exec("DELETE FROM chat_messages WHERE user_id = ?", userId);
+      this.sql.exec("DELETE FROM follows WHERE follower_user_id = ? OR followed_user_id = ?", userId, userId);
+      this.sql.exec("DELETE FROM follow_actions WHERE user_id = ?", userId);
+      this.sql.exec("DELETE FROM sessions WHERE user_id = ?", userId);
+      this.sql.exec("DELETE FROM saves WHERE user_id = ?", userId);
+      this.sql.exec("DELETE FROM leaderboard_entries WHERE user_id = ?", userId);
+      this.sql.exec(
+        `UPDATE community_reports SET reporter_user_id = 'deleted:' || id,
+           reporter_username = 'Deleted account', details = '[Removed with account]', context = '{}'
+         WHERE reporter_user_id = ?`, userId
+      );
+      this.sql.exec(
+        `UPDATE community_reports SET target_user_id = NULL, target_username = 'Deleted account', message_id = NULL,
+           details = '[Removed with account]', context = '{}'
+         WHERE target_user_id = ?`, userId
+      );
+      this.sql.exec("DELETE FROM users WHERE id = ?", userId);
+      this.sql.exec(
+        "INSERT INTO admin_actions (id, action, target_user_id, message_id, channel, created_at) VALUES (?, 'delete-account', ?, NULL, NULL, ?)",
+        crypto.randomUUID(), userId, Date.now()
+      );
+    });
+    return jsonResponse({ completed: true });
   }
 
   archiveMessage(messageId, moderatorId, reportId = null) {
@@ -2154,6 +2246,9 @@ export class AccountStore {
       }
       if (url.pathname === "/api/moderation/accounts" && request.method === "POST") {
         return await this.handleAdminAccounts(request);
+      }
+      if (url.pathname === "/api/moderation/account/delete" && request.method === "POST") {
+        return await this.handleAdminDeleteAccount(request);
       }
       if (url.pathname === "/api/moderation/activity" && request.method === "POST") {
         return await this.handleAdminActivity(request);
