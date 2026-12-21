@@ -721,6 +721,49 @@ try {
   })).json();
   assert.equal(searchAfterBan.players.length, 0);
 
+  assert.equal((await api("/api/moderation/message/send", {
+    method: "POST", cookie: bobCookie,
+    body: { channel: "public", message: "Official test announcement" },
+  })).status, 403, "Only admin sessions may send official messages.");
+  assert.equal((await api("/api/moderation/message/send", {
+    method: "POST", body: { token, channel: "direct", recipientTag: "missing_player", message: "Hello" },
+  })).status, 404);
+  const officialPublic = await api("/api/moderation/message/send", {
+    method: "POST", body: { token, channel: "public", message: "Official test announcement" },
+  });
+  assert.equal(officialPublic.status, 201);
+  const publicAdminMessage = (await (await api("/api/chat", { cookie: bobCookie })).json()).messages
+    .find((entry) => entry.body === "Official test announcement");
+  assert.equal(publicAdminMessage.username, "Retro Run Admin");
+  assert.equal(publicAdminMessage.tag, "admin");
+  assert.equal(publicAdminMessage.official, true);
+  assert.equal(publicAdminMessage.mine, false);
+  const officialDm = await api("/api/moderation/message/send", {
+    method: "POST", body: { token, channel: "direct", recipientTag: "bob_chat", message: "Hello from Admin" },
+  });
+  assert.equal(officialDm.status, 201);
+  const adminDm = await officialDm.json();
+  const bobChats = await (await api("/api/friend-chats", { cookie: bobCookie })).json();
+  assert.ok(bobChats.conversations.some((entry) => entry.id === adminDm.conversationId && entry.members.includes("admin")));
+  const bobDmMessages = await (await api(`/api/friend-chats/messages?conversationId=${adminDm.conversationId}`, {
+    cookie: bobCookie,
+  })).json();
+  assert.equal(bobDmMessages.messages[0].username, "Retro Run Admin");
+  assert.equal(bobDmMessages.messages[0].tag, "admin");
+  assert.equal(bobDmMessages.messages[0].official, true);
+  assert.equal((await api("/api/friend-chats/messages", {
+    method: "POST", cookie: bobCookie,
+    body: { conversationId: adminDm.conversationId, message: "Thanks, Admin" },
+  })).status, 201);
+  const officialDmAgain = await api("/api/moderation/message/send", {
+    method: "POST", body: { token, channel: "direct", recipientTag: "bob_chat", message: "You're welcome" },
+  });
+  assert.equal((await officialDmAgain.json()).conversationId, adminDm.conversationId);
+  const adminMessages = await (await api("/api/moderation/messages", {
+    method: "POST", body: { token, channel: "direct", status: "live" },
+  })).json();
+  assert.ok(adminMessages.messages.some((entry) => entry.username === "Retro Run Admin" && entry.tag === "admin"));
+
   const reviewed = await api("/api/moderation/action", {
     method: "POST", body: { token, reportId: issueReportData.reportId, action: "mark-reviewed" },
   });
@@ -787,6 +830,24 @@ try {
     { report_type: "player", email_status: "sent" },
     { report_type: "issue", email_status: "sent" },
   ]);
+  const officialReport = await api("/api/reports/player", {
+    method: "POST", cookie: bobCookie,
+    body: { messageId: publicAdminMessage.id, reason: "other", details: "Admin message review test." },
+  });
+  assert.equal(officialReport.status, 201);
+  const officialReportId = (await officialReport.json()).reportId;
+  const adminSessionAgain = await api("/api/moderation/session", {
+    method: "POST", body: { password: "test-moderation-password" },
+  });
+  const freshAdminToken = (await adminSessionAgain.json()).token;
+  const officialReportView = (await (await api("/api/moderation/report", {
+    method: "POST", body: { token: freshAdminToken, reportId: officialReportId },
+  })).json()).report;
+  assert.equal(officialReportView.target.tag, "admin");
+  assert.equal(officialReportView.canBan, false);
+  assert.equal((await api("/api/moderation/action", {
+    method: "POST", body: { token: freshAdminToken, reportId: officialReportId, action: "ban-account" },
+  })).status, 403);
   console.log("Retro Run Locker Room, friend chat, and report tests passed.");
 } finally {
   database.close();

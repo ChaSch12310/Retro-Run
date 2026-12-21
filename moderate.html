@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261221-account-sheet" />
+    <link rel="stylesheet" href="styles.css?v=20261221-admin-messaging" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -47,6 +47,7 @@
               <button id="adminOverviewTab" class="admin-tab active" type="button" aria-current="page">Overview</button>
               <button id="adminReportsTab" class="admin-tab" type="button">Reports</button>
               <button id="adminMessagesTab" class="admin-tab" type="button">Messages</button>
+              <button id="adminComposeTab" class="admin-tab" type="button">Compose</button>
               <button id="adminAccountsTab" class="admin-tab" type="button">Accounts</button>
               <button id="adminActivityTab" class="admin-tab" type="button">Activity</button>
             </nav>
@@ -103,6 +104,29 @@
             <span id="adminMessagesPage"></span>
             <button id="adminMessagesNext" class="secondary-button" type="button">Next</button>
           </div>
+        </section>
+
+        <section id="adminComposePanel" class="admin-panel admin-compose-panel" hidden>
+          <div class="moderation-inbox-heading">
+            <div><span class="eyebrow">Official Channel</span><h2>Send a Message</h2></div>
+          </div>
+          <div class="admin-compose-identity"><span>Sending as</span><strong>Retro Run Admin <small>@admin</small></strong><em>Official</em></div>
+          <form id="adminComposeForm" class="admin-compose-form">
+            <label for="adminComposeChannel">Destination</label>
+            <select id="adminComposeChannel">
+              <option value="public">Public Locker Room</option>
+              <option value="direct">Direct message</option>
+            </select>
+            <div id="adminComposeRecipientRow" hidden>
+              <label for="adminComposeRecipient">Player tag</label>
+              <input id="adminComposeRecipient" type="text" autocomplete="off" placeholder="@player_tag" maxlength="40" />
+              <small>Only active player accounts can receive a DM. Replies appear in Messages.</small>
+            </div>
+            <label for="adminComposeMessage">Message</label>
+            <textarea id="adminComposeMessage" maxlength="180" rows="5" required placeholder="Write a clear, helpful message..."></textarea>
+            <div class="admin-compose-footer"><span id="adminComposeCount">0 / 180</span><button class="primary-button" type="submit">Review &amp; Send</button></div>
+          </form>
+          <p id="adminComposeStatus" class="admin-compose-status" role="status">Messages are public or delivered directly to one player.</p>
         </section>
 
         <section id="adminAccountsPanel" class="admin-panel" hidden>
@@ -247,6 +271,6 @@
         </form>
       </dialog>
     </main>
-    <script src="moderation.js?v=20261221-account-sheet"></script>
+    <script src="moderation.js?v=20261221-admin-messaging"></script>
   </body>
 </html>

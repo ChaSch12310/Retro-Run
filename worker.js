@@ -8,6 +8,9 @@ const SAVE_SLOTS_PER_GAME = 5;
 const MAX_LEADERBOARD_SUBMISSIONS_PER_DAY = 200;
 const MAX_FANS = 3000;
 const MAX_CHAT_MESSAGE_LENGTH = 180;
+const ADMIN_CHAT_USER_ID = "retro-run-system-admin";
+const ADMIN_CHAT_TAG = "admin";
+const ADMIN_CHAT_NAME = "Retro Run Admin";
 const MAX_CHAT_MESSAGES_PER_MINUTE = 6;
 const MAX_CHAT_MESSAGES_PER_DAY = 100;
 const MAX_REPORTS_PER_DAY = 10;
@@ -1179,7 +1182,8 @@ export class AccountStore {
     if (incomplete) return incomplete;
     const messages = this.sql.exec(
       `SELECT messages.id, messages.user_id,
-              COALESCE(NULLIF(users.display_name, ''), messages.username) AS display_name,
+              CASE WHEN messages.user_id = '${ADMIN_CHAT_USER_ID}' THEN '${ADMIN_CHAT_NAME}'
+                ELSE COALESCE(NULLIF(users.display_name, ''), messages.username) END AS display_name,
               COALESCE(users.username, messages.username) AS tag,
               messages.body, messages.created_at,
               EXISTS(
@@ -1210,6 +1214,7 @@ export class AccountStore {
         following: Boolean(message.following),
         followsYou: Boolean(message.follows_you),
         friend: Boolean(message.following) && Boolean(message.follows_you),
+        official: message.user_id === ADMIN_CHAT_USER_ID,
       })),
       username: user.username,
       tag: user.tag,
@@ -1278,6 +1283,10 @@ export class AccountStore {
        ORDER BY users.username COLLATE NOCASE ASC`,
       conversationId
     ).toArray().map((entry) => entry.username);
+    if (this.one(
+      "SELECT 1 AS present FROM friend_conversation_members WHERE conversation_id = ? AND user_id = ?",
+      conversationId, ADMIN_CHAT_USER_ID
+    )) members.push(ADMIN_CHAT_TAG);
     return {
       id: conversation.id,
       type: conversation.conversation_type,
@@ -1384,7 +1393,8 @@ export class AccountStore {
     if (!conversation) return errorResponse("That friend chat was not found.", 404);
     const messages = this.sql.exec(
       `SELECT messages.id, messages.user_id,
-              COALESCE(NULLIF(users.display_name, ''), messages.username) AS display_name,
+              CASE WHEN messages.user_id = '${ADMIN_CHAT_USER_ID}' THEN '${ADMIN_CHAT_NAME}'
+                ELSE COALESCE(NULLIF(users.display_name, ''), messages.username) END AS display_name,
               COALESCE(users.username, messages.username) AS tag,
               messages.body, messages.created_at
        FROM friend_messages AS messages
@@ -1401,6 +1411,7 @@ export class AccountStore {
       body: message.body,
       createdAt: Number(message.created_at),
       mine: message.user_id === user.id,
+      official: message.user_id === ADMIN_CHAT_USER_ID,
     }));
     return jsonResponse({ conversation, messages, maximumLength: MAX_CHAT_MESSAGE_LENGTH });
   }
@@ -1516,8 +1527,10 @@ export class AccountStore {
       `SELECT reports.id, reports.report_type, reports.reporter_username,
               reports.message_id, reports.target_user_id, reports.target_username,
               reports.reason, reports.details, reports.context, reports.created_at,
-              COALESCE(targets.username, '') AS target_tag,
-              COALESCE(targets.display_name, reports.target_username, '') AS target_display_name,
+              CASE WHEN reports.target_user_id = '${ADMIN_CHAT_USER_ID}' THEN '${ADMIN_CHAT_TAG}'
+                ELSE COALESCE(targets.username, '') END AS target_tag,
+              CASE WHEN reports.target_user_id = '${ADMIN_CHAT_USER_ID}' THEN '${ADMIN_CHAT_NAME}'
+                ELSE COALESCE(targets.display_name, reports.target_username, '') END AS target_display_name,
               COALESCE(targets.banned_at, 0) AS target_banned_at
        FROM community_reports AS reports
        LEFT JOIN users AS targets ON targets.id = reports.target_user_id
@@ -1553,7 +1566,7 @@ export class AccountStore {
       context,
       createdAt: Number(report.created_at),
       actions,
-      canBan: Boolean(report.target_user_id) && Number(report.target_banned_at) === 0,
+      canBan: Boolean(report.target_user_id) && report.target_user_id !== ADMIN_CHAT_USER_ID && Number(report.target_banned_at) === 0,
       canRemove: Boolean(report.message_id) && !actions.some((action) => action.action === "remove-message"),
     };
   }
@@ -1647,7 +1660,8 @@ export class AccountStore {
                 messages.body, messages.created_at, NULL AS deleted_at
          FROM friend_messages AS messages
          JOIN friend_conversations AS conversations ON conversations.id = messages.conversation_id`;
-    const filtered = `SELECT source.*, COALESCE(NULLIF(users.display_name, ''), source.username) AS display_name,
+    const filtered = `SELECT source.*, CASE WHEN source.user_id = '${ADMIN_CHAT_USER_ID}' THEN '${ADMIN_CHAT_NAME}'
+                              ELSE COALESCE(NULLIF(users.display_name, ''), source.username) END AS display_name,
                             COALESCE(users.username, source.username) AS tag,
                             conversations.title AS conversation_title
                      FROM (${source}) AS source
@@ -1726,6 +1740,62 @@ export class AccountStore {
       lastActive: Number(user.last_active),
     }));
     return jsonResponse({ users, total, offset, pageSize: ADMIN_PAGE_SIZE });
+  }
+
+  async handleAdminMessageSend(request) {
+    const body = await readJson(request);
+    const access = await this.requireAdminSession(body);
+    if (access.response) return access.response;
+    const channel = String(body.channel || "");
+    if (!["public", "direct"].includes(channel)) return errorResponse("Choose Public or Direct message.");
+    const message = normalizeChatMessage(body.message);
+    const now = Date.now();
+    if (this.recentMessageCount(ADMIN_CHAT_USER_ID, now - 60_000) >= MAX_CHAT_MESSAGES_PER_MINUTE) {
+      return errorResponse("Admin messages are sending too quickly. Wait a minute and try again.", 429);
+    }
+    if (this.recentMessageCount(ADMIN_CHAT_USER_ID, now - 24 * 60 * 60 * 1000) >= MAX_CHAT_MESSAGES_PER_DAY) {
+      return errorResponse("Daily admin message limit reached. Try again tomorrow.", 429);
+    }
+    const recipientTag = channel === "direct" ? normalizeUsername(body.recipientTag) : "";
+    const recipient = channel === "direct"
+      ? this.one("SELECT id, username FROM users WHERE username = ? AND banned_at = 0", recipientTag)
+      : null;
+    if (channel === "direct" && !recipient) return errorResponse("That active player was not found.", 404);
+
+    const id = crypto.randomUUID();
+    let conversationId = null;
+    this.ctx.storage.transactionSync(() => {
+      if (channel === "public") {
+        this.sql.exec(
+          "INSERT INTO chat_messages (id, user_id, username, body, created_at) VALUES (?, ?, ?, ?, ?)",
+          id, ADMIN_CHAT_USER_ID, ADMIN_CHAT_TAG, message, now
+        );
+      } else {
+        const directKey = [ADMIN_CHAT_USER_ID, recipient.id].sort().join(":");
+        conversationId = this.one("SELECT id FROM friend_conversations WHERE direct_key = ?", directKey)?.id;
+        if (!conversationId) {
+          conversationId = crypto.randomUUID();
+          this.sql.exec(
+            `INSERT INTO friend_conversations (id, conversation_type, title, direct_key, created_by, created_at)
+             VALUES (?, 'direct', ?, ?, ?, ?)`,
+            conversationId, ADMIN_CHAT_NAME, directKey, ADMIN_CHAT_USER_ID, now
+          );
+          this.sql.exec("INSERT INTO friend_conversation_members (conversation_id, user_id, joined_at) VALUES (?, ?, ?)", conversationId, ADMIN_CHAT_USER_ID, now);
+          this.sql.exec("INSERT INTO friend_conversation_members (conversation_id, user_id, joined_at) VALUES (?, ?, ?)", conversationId, recipient.id, now);
+        }
+        this.sql.exec(
+          `INSERT INTO friend_messages (id, conversation_id, user_id, username, body, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          id, conversationId, ADMIN_CHAT_USER_ID, ADMIN_CHAT_TAG, message, now
+        );
+      }
+      this.sql.exec(
+        "INSERT INTO admin_actions (id, action, target_user_id, message_id, channel, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        crypto.randomUUID(), channel === "public" ? "send-public-message" : "send-direct-message",
+        recipient?.id || null, id, channel, now
+      );
+    });
+    return jsonResponse({ sent: true, messageId: id, conversationId, channel, recipientTag: recipient?.username || null }, 201);
   }
 
   async handleAdminDeleteAccount(request) {
@@ -2004,7 +2074,7 @@ export class AccountStore {
       // Closing a report does not change the reported account or message.
     } else if (action === "ban-account") {
       if (!source.target_user_id) return errorResponse("This report has no player account to ban.", 409);
-      if (source.target_user_id === access.moderatorId) {
+      if (source.target_user_id === access.moderatorId || source.target_user_id === ADMIN_CHAT_USER_ID) {
         return errorResponse("The moderation account cannot ban itself.", 403);
       }
       this.sql.exec(
@@ -2072,6 +2142,10 @@ export class AccountStore {
       messageLocation = "Friend chat";
     }
     if (!target) return errorResponse("That message is no longer available.", 404);
+    if (target.user_id === ADMIN_CHAT_USER_ID) {
+      target.username = ADMIN_CHAT_NAME;
+      target.tag = ADMIN_CHAT_TAG;
+    }
     if (target.user_id === user.id) return errorResponse("You cannot report your own message.");
     if (this.one(
       "SELECT id FROM community_reports WHERE reporter_user_id = ? AND message_id = ?",
@@ -2266,6 +2340,9 @@ export class AccountStore {
       }
       if (url.pathname === "/api/moderation/accounts" && request.method === "POST") {
         return await this.handleAdminAccounts(request);
+      }
+      if (url.pathname === "/api/moderation/message/send" && request.method === "POST") {
+        return await this.handleAdminMessageSend(request);
       }
       if (url.pathname === "/api/moderation/account/delete" && request.method === "POST") {
         return await this.handleAdminDeleteAccount(request);

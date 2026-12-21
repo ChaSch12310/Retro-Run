@@ -44,6 +44,11 @@ Anonymized report records and a non-identifying admin action remain for safety
 review. Test deletion with a disposable preview account before using it on a
 real player; it cannot be undone from the dashboard.
 
+The Compose tab sends public Locker Room posts or direct messages as the
+reserved `Retro Run Admin (@admin)` system identity. It requires an active admin
+session, applies chat length and rate limits, and records each send in Activity.
+Players can reply to admin DMs in their existing friend-chat inbox.
+
 Account changes should first use the isolated preview service so production
 accounts are not modified during testing:
 

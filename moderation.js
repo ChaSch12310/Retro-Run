@@ -21,6 +21,7 @@ const adminTabs = {
   overview: document.getElementById("adminOverviewTab"),
   reports: document.getElementById("adminReportsTab"),
   messages: document.getElementById("adminMessagesTab"),
+  compose: document.getElementById("adminComposeTab"),
   accounts: document.getElementById("adminAccountsTab"),
   activity: document.getElementById("adminActivityTab"),
 };
@@ -34,6 +35,7 @@ const passwordForm = document.getElementById("adminPasswordForm");
 const adminPanels = {
   overview: document.getElementById("adminOverviewPanel"),
   messages: document.getElementById("adminMessagesPanel"),
+  compose: document.getElementById("adminComposePanel"),
   accounts: document.getElementById("adminAccountsPanel"),
   activity: document.getElementById("adminActivityPanel"),
 };
@@ -402,6 +404,18 @@ async function loadAdminAccounts() {
     actions.className = "admin-account-actions";
     actions.append(adminText("summary", "Actions"));
     const actionMenu = document.createElement("div");
+    if (!user.banned) {
+      const messagePlayer = adminText("button", "Message Player", "secondary-button");
+      messagePlayer.type = "button";
+      messagePlayer.addEventListener("click", () => {
+        document.getElementById("adminComposeChannel").value = "direct";
+        document.getElementById("adminComposeRecipient").value = user.tag;
+        document.getElementById("adminComposeRecipientRow").hidden = false;
+        selectAdminSection("compose");
+        document.getElementById("adminComposeMessage").focus();
+      });
+      actionMenu.append(messagePlayer);
+    }
     const accountAction = user.banned ? "unban-account" : "ban-account";
     const accountButton = adminText("button", user.banned ? "Unban" : "Ban Account", "secondary-button" + (user.banned ? "" : " danger-button"));
     accountButton.type = "button";
@@ -465,6 +479,7 @@ async function loadAdminActivity() {
       "revoke-sessions": "Sessions ended", "remove-message": "Post removed",
       "restore-message": "Post restored", "mark-reviewed": "Report reviewed",
       "delete-account": "Account deleted",
+      "send-public-message": "Public admin message", "send-direct-message": "Admin DM sent",
     })[action.action] || action.action;
     card.append(adminText("strong", title), adminText("small", `${action.source === "report" ? "Report action" : "Direct action"} · ${new Date(action.createdAt).toLocaleString()}`));
     if (action.reportId) card.append(adminText("small", `Report ${action.reportId.slice(0, 8)}`));
@@ -506,6 +521,10 @@ async function selectAdminSection(section) {
     return;
   }
   adminPanels[section].hidden = false;
+  if (section === "compose") {
+    statusElement.textContent = "Compose a message from Retro Run Admin (@admin).";
+    return;
+  }
   statusElement.textContent = section === "messages" ? "Reviewing chat messages." : section === "accounts" ? "Reviewing player accounts." : "Reviewing admin activity.";
   try {
     if (section === "messages") await loadAdminMessages();
@@ -527,6 +546,44 @@ document.querySelectorAll("[data-admin-section]").forEach((button) => button.add
 }));
 document.getElementById("adminOverviewRefresh").addEventListener("click", async () => {
   try { await loadAdminOverview(); } catch (error) { statusElement.textContent = error.message; }
+});
+document.getElementById("adminComposeChannel").addEventListener("change", (event) => {
+  document.getElementById("adminComposeRecipientRow").hidden = event.target.value !== "direct";
+});
+document.getElementById("adminComposeMessage").addEventListener("input", (event) => {
+  document.getElementById("adminComposeCount").textContent = `${event.target.value.length} / 180`;
+});
+document.getElementById("adminComposeForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const channel = document.getElementById("adminComposeChannel").value;
+  const recipientTag = document.getElementById("adminComposeRecipient").value.trim().replace(/^@/, "");
+  const messageInput = document.getElementById("adminComposeMessage");
+  const message = messageInput.value.trim();
+  const status = document.getElementById("adminComposeStatus");
+  if (channel === "direct" && !recipientTag) {
+    status.textContent = "Enter a player tag for the direct message.";
+    return;
+  }
+  if (!message) {
+    status.textContent = "Write a message before sending.";
+    return;
+  }
+  const destination = channel === "public" ? "the public Locker Room" : `@${recipientTag}`;
+  if (!await confirmAdminAction(`send this message as @admin to ${destination}`)) return;
+  const submit = event.target.querySelector('[type="submit"]');
+  submit.disabled = true;
+  status.textContent = "Sending...";
+  try {
+    const data = await callModerationApi("/api/moderation/message/send", { channel, recipientTag, message });
+    if (!data) return;
+    messageInput.value = "";
+    document.getElementById("adminComposeCount").textContent = "0 / 180";
+    status.textContent = `Sent to ${destination}. The action is recorded in Activity.`;
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
 });
 passwordForm.addEventListener("submit", async (event) => {
   event.preventDefault();

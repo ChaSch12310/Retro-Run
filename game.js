@@ -3281,12 +3281,16 @@ function renderFriendMessages(messages) {
   messages.forEach((message) => {
     const item = document.createElement("article");
     item.className = `community-message-item${message.mine ? " mine" : ""}`;
+    item.classList.toggle("official", Boolean(message.official));
     const head = document.createElement("div");
     head.className = "community-message-head";
     const username = document.createElement("strong");
     username.textContent = message.tag && message.tag !== message.username
       ? `${message.username} @${message.tag}`
       : message.username;
+    if (message.official) username.appendChild(Object.assign(document.createElement("span"), {
+      className: "community-official-badge", textContent: "Official",
+    }));
     const time = document.createElement("time");
     time.dateTime = new Date(message.createdAt).toISOString();
     time.textContent = new Date(message.createdAt).toLocaleString([], {
@@ -3306,7 +3310,7 @@ function renderFriendMessages(messages) {
       const reportButton = document.createElement("button");
       reportButton.type = "button";
       reportButton.className = "community-report-button";
-      reportButton.textContent = "Report Player";
+      reportButton.textContent = message.official ? "Report Message" : "Report Player";
       reportButton.addEventListener("click", () => openPlayerReport(message));
       actions.appendChild(reportButton);
       item.appendChild(actions);
@@ -3451,12 +3455,16 @@ function renderCommunityMessages(messages) {
   messages.forEach((message) => {
     const item = document.createElement("article");
     item.className = `community-message-item${message.mine ? " mine" : ""}`;
+    item.classList.toggle("official", Boolean(message.official));
     const head = document.createElement("div");
     head.className = "community-message-head";
     const username = document.createElement("strong");
     username.textContent = message.tag && message.tag !== message.username
       ? `${message.username} @${message.tag}`
       : message.username;
+    if (message.official) username.appendChild(Object.assign(document.createElement("span"), {
+      className: "community-official-badge", textContent: "Official",
+    }));
     const time = document.createElement("time");
     time.dateTime = new Date(message.createdAt).toISOString();
     time.textContent = new Date(message.createdAt).toLocaleString([], {
@@ -3482,9 +3490,10 @@ function renderCommunityMessages(messages) {
       const reportButton = document.createElement("button");
       reportButton.type = "button";
       reportButton.className = "community-report-button";
-      reportButton.textContent = "Report Player";
+      reportButton.textContent = message.official ? "Report Message" : "Report Player";
       reportButton.addEventListener("click", () => openPlayerReport(message));
-      actions.append(followButton, reportButton);
+      if (!message.official) actions.append(followButton);
+      actions.append(reportButton);
       item.appendChild(actions);
     }
     communityMessagesEl.appendChild(item);
