@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261218-admin-gate" />
+    <link rel="stylesheet" href="styles.css?v=20261220-admin-password-gate" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -25,29 +25,14 @@
 
         <section id="adminGate" class="admin-gate" aria-labelledby="adminGateTitle">
           <div class="admin-gate-copy">
-            <span class="eyebrow">Two-step verification</span>
+            <span class="eyebrow">Password-protected access</span>
             <h2 id="adminGateTitle">Your control room stays private.</h2>
-            <p>First, get a one-time code at <strong>admin@retrorun.win</strong>. Then enter your moderation password to open reports, messages, and accounts.</p>
-            <p class="admin-gate-note">Codes expire after 10 minutes. Your admin session lasts 15 minutes in this tab.</p>
+            <p>Enter your moderation password to open reports, messages, and accounts.</p>
+            <p class="admin-gate-note">Your admin session lasts 15 minutes in this tab.</p>
           </div>
           <div class="admin-gate-panel">
-            <ol class="admin-steps" aria-label="Sign-in steps">
-              <li id="adminStepEmail" class="active">1 <span>Email code</span></li>
-              <li id="adminStepCode">2 <span>Verify</span></li>
-              <li id="adminStepPassword">3 <span>Password</span></li>
-            </ol>
-            <p id="adminGateStatus" class="admin-gate-status" role="status">Ready to send a verification code.</p>
-            <form id="adminRequestForm" class="admin-gate-form">
-              <p>The code will only be sent to the admin mailbox.</p>
-              <button class="primary-button" type="submit">Send verification code</button>
-            </form>
-            <form id="adminCodeForm" class="admin-gate-form" hidden>
-              <label for="adminCode">Six-digit code</label>
-              <input id="adminCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" />
-              <button class="primary-button" type="submit">Verify code</button>
-              <button id="adminResendCode" class="admin-text-button" type="button">Send a new code</button>
-            </form>
-            <form id="adminPasswordForm" class="admin-gate-form" hidden>
+            <p id="adminGateStatus" class="admin-gate-status" role="status">Enter your moderation password to continue.</p>
+            <form id="adminPasswordForm" class="admin-gate-form">
               <label for="adminPassword">Moderation password</label>
               <input id="adminPassword" type="password" autocomplete="current-password" required />
               <button class="primary-button" type="submit">Open admin</button>
@@ -175,6 +160,6 @@
         </form>
       </dialog>
     </main>
-    <script src="moderation.js?v=20261218-admin-gate"></script>
+    <script src="moderation.js?v=20261220-admin-password-gate"></script>
   </body>
 </html>

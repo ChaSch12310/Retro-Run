@@ -491,71 +491,20 @@ try {
     method: "POST", body: { reportId: playerReportData.reportId, action: "remove-message" },
   })).status, 403);
   assert.equal((await api("/api/moderation/session", {
-    method: "POST", body: { password: "test-moderation-password" },
-  })).status, 403, "Password alone must not open admin access.");
-  const codeRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
-  assert.equal(codeRequest.status, 200);
-  const { challengeId, expiresAt: codeExpiresAt } = await codeRequest.json();
-  assert.ok(codeExpiresAt > Date.now());
-  assert.equal(sentAdminCodes.length, 1);
-  assert.equal(sentAdminCodes[0].to, "admin@retrorun.win");
-  assert.equal(sentAdminCodes[0].from.email, "noreply@retrorun.win");
-  assert.equal((await api("/api/moderation/code/request", {
-    method: "POST", body: {},
-  })).status, 429, "Code requests must be throttled.");
-  const code = sentAdminCodes[0].text.match(/code is (\d{6})/)[1];
-  assert.equal((await api("/api/moderation/code/verify", {
-    method: "POST", body: { challengeId, code: "999999" === code ? "000000" : "999999" },
-  })).status, 401);
-  const verification = await api("/api/moderation/code/verify", {
-    method: "POST", body: { challengeId, code },
-  });
-  assert.equal(verification.status, 200);
-  const { verificationToken } = await verification.json();
-  assert.equal((await api("/api/moderation/code/verify", {
-    method: "POST", body: { challengeId, code },
-  })).status, 410, "Code must be one-use.");
-  assert.equal((await api("/api/moderation/session", {
-    method: "POST", body: { verificationToken, password: "wrong-password" },
+    method: "POST", body: { password: "wrong-password" },
   })).status, 401);
   const adminSession = await api("/api/moderation/session", {
-    method: "POST", body: { verificationToken, password: "test-moderation-password" },
+    method: "POST", body: { password: "test-moderation-password" },
   });
   assert.equal(adminSession.status, 200);
   const { token, expiresAt } = await adminSession.json();
   assert.ok(expiresAt > Date.now());
-  assert.equal((await api("/api/moderation/session", {
-    method: "POST", body: { verificationToken, password: "test-moderation-password" },
-  })).status, 403, "Verified challenge must not create two sessions.");
-  const adminEmailBinding = store.env.ADMIN_ACCESS_EMAIL;
-  store.env.ADMIN_ACCESS_EMAIL = null;
   assert.equal((await api("/api/moderation/code/request", {
     method: "POST", body: {},
-  })).status, 503, "Missing email setup must not create a challenge.");
-  store.env.ADMIN_ACCESS_EMAIL = adminEmailBinding;
-  sql.exec("UPDATE admin_challenges SET created_at = ? WHERE id = ?", Date.now() - 60_000, challengeId);
-  const lockedRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
-  assert.equal(lockedRequest.status, 200);
-  const lockedChallengeId = (await lockedRequest.json()).challengeId;
-  const lockedCode = sentAdminCodes[1].text.match(/code is (\d{6})/)[1];
-  const incorrectCode = lockedCode === "999999" ? "000000" : "999999";
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    assert.equal((await api("/api/moderation/code/verify", {
-      method: "POST", body: { challengeId: lockedChallengeId, code: incorrectCode },
-    })).status, 401);
-  }
+  })).status, 404, "Removed email routes must not accept requests.");
   assert.equal((await api("/api/moderation/code/verify", {
-    method: "POST", body: { challengeId: lockedChallengeId, code: lockedCode },
-  })).status, 429, "Five wrong codes must lock the challenge.");
-  sql.exec("UPDATE admin_challenges SET created_at = ? WHERE id = ?", Date.now() - 60_000, lockedChallengeId);
-  const expiredRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
-  assert.equal(expiredRequest.status, 200);
-  const expiredChallengeId = (await expiredRequest.json()).challengeId;
-  const expiredCode = sentAdminCodes[2].text.match(/code is (\d{6})/)[1];
-  sql.exec("UPDATE admin_challenges SET expires_at = ? WHERE id = ?", Date.now() - 1, expiredChallengeId);
-  assert.equal((await api("/api/moderation/code/verify", {
-    method: "POST", body: { challengeId: expiredChallengeId, code: expiredCode },
-  })).status, 410, "Expired codes must not verify.");
+    method: "POST", body: {},
+  })).status, 404);
 
   const moderationReport = await api("/api/moderation/report", {
     method: "POST",
