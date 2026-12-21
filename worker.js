@@ -1680,8 +1680,16 @@ export class AccountStore {
     if (access.response) return access.response;
     const query = String(body.query || "").trim().slice(0, 80);
     const status = String(body.status || "all");
+    const sort = String(body.sort || "joined");
     const offset = Number(body.offset || 0);
-    if (!Number.isSafeInteger(offset) || offset < 0 || !["all", "active", "banned"].includes(status)) {
+    const orderBy = {
+      joined: "created_at DESC",
+      active: "last_active DESC",
+      games: "games_count DESC",
+      posts: "posts_count DESC",
+      reports: "reports_received DESC",
+    }[sort];
+    if (!Number.isSafeInteger(offset) || offset < 0 || !["all", "active", "banned"].includes(status) || !orderBy) {
       return errorResponse("Invalid account filter.");
     }
     const where = `(instr(lower(username), lower(?)) > 0 OR instr(lower(COALESCE(display_name, '')), lower(?)) > 0)
@@ -1694,16 +1702,28 @@ export class AccountStore {
               (SELECT COUNT(*) FROM leaderboard_entries WHERE user_id = users.id) AS games_count,
               (SELECT COUNT(*) FROM chat_messages WHERE user_id = users.id)
                 + (SELECT COUNT(*) FROM friend_messages WHERE user_id = users.id) AS posts_count,
-              (SELECT COUNT(*) FROM sessions WHERE user_id = users.id AND expires_at > ?) AS sessions_count
+              (SELECT COUNT(*) FROM sessions WHERE user_id = users.id AND expires_at > ?) AS sessions_count,
+              (SELECT COUNT(*) FROM community_reports WHERE reporter_user_id = users.id) AS reports_filed,
+              (SELECT COUNT(*) FROM community_reports WHERE target_user_id = users.id) AS reports_received,
+              (SELECT COUNT(*) FROM follows WHERE followed_user_id = users.id) AS followers_count,
+              MAX(users.created_at,
+                COALESCE((SELECT MAX(updated_at) FROM saves WHERE user_id = users.id), 0),
+                COALESCE((SELECT MAX(submitted_at) FROM leaderboard_entries WHERE user_id = users.id), 0),
+                COALESCE((SELECT MAX(created_at) FROM chat_messages WHERE user_id = users.id), 0),
+                COALESCE((SELECT MAX(created_at) FROM friend_messages WHERE user_id = users.id), 0),
+                COALESCE((SELECT MAX(created_at) FROM sessions WHERE user_id = users.id), 0)
+              ) AS last_active
        FROM users WHERE ${where}
-       ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+       ORDER BY ${orderBy}, id DESC LIMIT ? OFFSET ?`,
       Date.now(), query, query, status, status, status, ADMIN_PAGE_SIZE, offset
     ).toArray().map((user) => ({
       id: user.id, tag: user.tag, username: user.username,
       banned: Number(user.banned_at) > 0, banReason: user.ban_reason || "",
       createdAt: Number(user.created_at), saves: Number(user.saves_count),
       games: Number(user.games_count), posts: Number(user.posts_count),
-      sessions: Number(user.sessions_count),
+      sessions: Number(user.sessions_count), reportsFiled: Number(user.reports_filed),
+      reportsReceived: Number(user.reports_received), followers: Number(user.followers_count),
+      lastActive: Number(user.last_active),
     }));
     return jsonResponse({ users, total, offset, pageSize: ADMIN_PAGE_SIZE });
   }

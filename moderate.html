@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261221-account-directory" />
+    <link rel="stylesheet" href="styles.css?v=20261221-account-sheet" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -122,9 +122,29 @@
               <option value="active">Active</option>
               <option value="banned">Banned</option>
             </select>
-            <span>Browse every account, 50 per page.</span>
+            <span>Browse every account, 50 per page. Select a heading to sort all accounts.</span>
           </div>
-          <div id="adminAccountsList" class="admin-list"></div>
+          <div class="admin-account-sheet-scroll" role="region" aria-label="Account spreadsheet" tabindex="0">
+            <table class="admin-account-sheet">
+              <thead>
+                <tr>
+                  <th scope="col">Player</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><button type="button" data-account-sort="joined">Joined <span aria-hidden="true">↓</span></button></th>
+                  <th scope="col"><button type="button" data-account-sort="active">Last Active <span aria-hidden="true"></span></button></th>
+                  <th scope="col"><button type="button" data-account-sort="games">Games <span aria-hidden="true"></span></button></th>
+                  <th scope="col">Saves</th>
+                  <th scope="col"><button type="button" data-account-sort="posts">Posts <span aria-hidden="true"></span></button></th>
+                  <th scope="col"><button type="button" data-account-sort="reports">Reports Against <span aria-hidden="true"></span></button></th>
+                  <th scope="col">Reports Sent</th>
+                  <th scope="col">Followers</th>
+                  <th scope="col">Sessions</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminAccountsList"></tbody>
+            </table>
+          </div>
           <div class="admin-pagination">
             <button id="adminAccountsPrevious" class="secondary-button" type="button">Previous</button>
             <span id="adminAccountsPage"></span>
@@ -227,6 +247,6 @@
         </form>
       </dialog>
     </main>
-    <script src="moderation.js?v=20261221-account-directory"></script>
+    <script src="moderation.js?v=20261221-account-sheet"></script>
   </body>
 </html>

@@ -49,6 +49,7 @@ let accountOffset = 0;
 let activityOffset = 0;
 let accountQuery = "";
 let accountStatus = "all";
+let accountSort = "joined";
 let pendingDeleteAccount = null;
 
 function addDetail(label, value) {
@@ -374,42 +375,43 @@ async function loadAdminMessages() {
 }
 
 async function loadAdminAccounts() {
-  const data = await adminRead("/api/moderation/accounts", { query: accountQuery, status: accountStatus, offset: accountOffset });
+  const data = await adminRead("/api/moderation/accounts", { query: accountQuery, status: accountStatus, sort: accountSort, offset: accountOffset });
   if (accountOffset >= data.total && accountOffset > 0) {
     accountOffset = Math.max(0, accountOffset - 50);
     return loadAdminAccounts();
   }
   document.getElementById("adminAccountsCount").textContent = `${data.total} accounts`;
   accountsList.replaceChildren();
-  if (!data.users.length) appendEmpty(accountsList, "No accounts found.");
+  if (!data.users.length) {
+    const row = document.createElement("tr");
+    const cell = adminText("td", "No accounts found.", "admin-account-empty");
+    cell.colSpan = 12;
+    row.append(cell);
+    accountsList.append(row);
+  }
   for (const user of data.users) {
-    const card = document.createElement("article");
-    card.className = "admin-list-card";
-    const heading = document.createElement("div");
-    heading.className = "admin-list-heading";
-    heading.append(adminText("strong", `${user.username} (@${user.tag})`), adminText("span", user.banned ? "Banned" : "Active"));
-    card.append(heading, adminText("small", `Joined ${new Date(user.createdAt).toLocaleDateString()}`));
-    const counts = document.createElement("div");
-    counts.className = "admin-account-counts";
-    for (const [label, value] of [["Saves", user.saves], ["Games", user.games], ["Posts", user.posts], ["Sessions", user.sessions]]) {
-      const item = document.createElement("span");
-      item.append(adminText("strong", value), document.createTextNode(` ${label}`));
-      counts.append(item);
-    }
-    card.append(counts);
-    if (user.banned && user.banReason) card.append(adminText("small", `Ban reason: ${user.banReason}`));
-    const actions = document.createElement("div");
-    actions.className = "admin-card-actions";
+    const row = document.createElement("tr");
+    const name = document.createElement("td");
+    name.className = "admin-account-name";
+    name.append(adminText("strong", user.username), adminText("small", `@${user.tag}`));
+    const status = document.createElement("td");
+    const statusBadge = adminText("span", user.banned ? "Banned" : "Active", `admin-account-status ${user.banned ? "banned" : "active"}`);
+    if (user.banned && user.banReason) statusBadge.title = user.banReason;
+    status.append(statusBadge);
+    const actions = document.createElement("details");
+    actions.className = "admin-account-actions";
+    actions.append(adminText("summary", "Actions"));
+    const actionMenu = document.createElement("div");
     const accountAction = user.banned ? "unban-account" : "ban-account";
     const accountButton = adminText("button", user.banned ? "Unban" : "Ban Account", "secondary-button" + (user.banned ? "" : " danger-button"));
     accountButton.type = "button";
     accountButton.addEventListener("click", () => directAction(accountAction, user.id, `${user.banned ? "unban" : "ban"} @${user.tag}`));
-    actions.append(accountButton);
+    actionMenu.append(accountButton);
     if (!user.banned) {
       const revoke = adminText("button", "Sign Out Devices", "secondary-button");
       revoke.type = "button";
       revoke.addEventListener("click", () => directAction("revoke-sessions", user.id, `sign @${user.tag} out on all devices`));
-      actions.append(revoke);
+      actionMenu.append(revoke);
     }
     const remove = adminText("button", "Delete Account", "secondary-button danger-button");
     remove.type = "button";
@@ -422,10 +424,31 @@ async function loadAdminAccounts() {
       deleteDialog.showModal();
       document.getElementById("adminDeleteTag").focus();
     });
-    actions.append(remove);
-    card.append(actions);
-    accountsList.append(card);
+    actionMenu.append(remove);
+    actions.append(actionMenu);
+    const actionCell = document.createElement("td");
+    actionCell.append(actions);
+    row.append(
+      name,
+      status,
+      adminText("td", new Date(user.createdAt).toLocaleDateString()),
+      adminText("td", user.lastActive > user.createdAt ? new Date(user.lastActive).toLocaleDateString() : "Not yet"),
+      adminText("td", user.games),
+      adminText("td", user.saves),
+      adminText("td", user.posts),
+      adminText("td", user.reportsReceived),
+      adminText("td", user.reportsFiled),
+      adminText("td", user.followers),
+      adminText("td", user.sessions),
+      actionCell
+    );
+    accountsList.append(row);
   }
+  document.querySelectorAll("[data-account-sort]").forEach((button) => {
+    const selected = button.dataset.accountSort === accountSort;
+    button.parentElement.setAttribute("aria-sort", selected ? "descending" : "none");
+    button.querySelector("span").textContent = selected ? "↓" : "";
+  });
   setPageControls("adminAccounts", accountOffset, data);
 }
 
@@ -558,6 +581,11 @@ document.getElementById("adminAccountStatus").addEventListener("change", (event)
   accountOffset = 0;
   selectAdminSection("accounts");
 });
+document.querySelectorAll("[data-account-sort]").forEach((button) => button.addEventListener("click", () => {
+  accountSort = button.dataset.accountSort;
+  accountOffset = 0;
+  selectAdminSection("accounts");
+}));
 document.getElementById("adminDeleteCancel").addEventListener("click", () => deleteDialog.close());
 deleteDialog.addEventListener("close", () => {
   pendingDeleteAccount = null;

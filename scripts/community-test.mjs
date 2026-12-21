@@ -611,6 +611,17 @@ try {
   assert.equal(accountSearch.users[0].tag, "charlie_chat");
   assert.equal(typeof accountSearch.users[0].saves, "number");
   assert.equal(typeof accountSearch.users[0].posts, "number");
+  assert.equal(typeof accountSearch.users[0].lastActive, "number");
+  assert.equal(typeof accountSearch.users[0].reportsReceived, "number");
+  for (const sort of ["joined", "active", "games", "posts", "reports"]) {
+    const sorted = await api("/api/moderation/accounts", {
+      method: "POST", body: { token, sort },
+    });
+    assert.equal(sorted.status, 200, `${sort} sorting must be supported.`);
+  }
+  assert.equal((await api("/api/moderation/accounts", {
+    method: "POST", body: { token, sort: "unsafe SQL" },
+  })).status, 400);
   assert.equal((await api("/api/moderation/accounts", {
     method: "POST", body: { token, status: "invalid" },
   })).status, 400);
