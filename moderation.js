@@ -17,6 +17,7 @@ const removeButton = document.getElementById("moderationRemoveButton");
 const banButton = document.getElementById("moderationBanButton");
 const backButton = document.getElementById("moderationBackButton");
 const adminTabs = {
+  overview: document.getElementById("adminOverviewTab"),
   reports: document.getElementById("adminReportsTab"),
   messages: document.getElementById("adminMessagesTab"),
   accounts: document.getElementById("adminAccountsTab"),
@@ -28,6 +29,7 @@ const confirmDialog = document.getElementById("adminConfirmDialog");
 const gateStatus = document.getElementById("adminGateStatus");
 const passwordForm = document.getElementById("adminPasswordForm");
 const adminPanels = {
+  overview: document.getElementById("adminOverviewPanel"),
   messages: document.getElementById("adminMessagesPanel"),
   accounts: document.getElementById("adminAccountsPanel"),
 };
@@ -35,7 +37,7 @@ const messagesList = document.getElementById("adminMessagesList");
 const accountsList = document.getElementById("adminAccountsList");
 let adminToken = "";
 let adminExpiresAt = 0;
-let adminSection = "reports";
+let adminSection = "overview";
 let messageStatus = "live";
 let messageOffset = 0;
 let accountOffset = 0;
@@ -113,9 +115,10 @@ function createInboxItem(report) {
   heading.append(summary, state);
   button.append(heading, meta);
   button.addEventListener("click", async () => {
-    activeReportId = report.id;
     statusElement.textContent = "Opening report...";
     try {
+      if (adminSection !== "reports") await selectAdminSection("reports");
+      activeReportId = report.id;
       await loadReport();
     } catch (error) {
       statusElement.textContent = error.message;
@@ -232,13 +235,12 @@ banButton.addEventListener("click", () => performAction("ban-account"));
 backButton.addEventListener("click", showInbox);
 
 async function startModerationInbox() {
-  try {
-    await loadInbox();
-    if (activeReportId) await loadReport();
-    else showInbox();
-  } catch (error) {
-    statusElement.textContent = error.message;
-  }
+  if (activeReportId) {
+    const reportId = activeReportId;
+    await selectAdminSection("reports");
+    activeReportId = reportId;
+    try { await loadReport(); } catch (error) { statusElement.textContent = error.message; }
+  } else await selectAdminSection("overview");
 }
 
 function adminText(tag, value, className = "") {
@@ -250,6 +252,50 @@ function adminText(tag, value, className = "") {
 
 function appendEmpty(container, message) {
   container.replaceChildren(adminText("p", message, "moderation-inbox-empty"));
+}
+
+async function loadAdminOverview() {
+  const refresh = document.getElementById("adminOverviewRefresh");
+  refresh.disabled = true;
+  try {
+    const [reports, live, deleted, accounts] = await Promise.all([
+      adminRead("/api/moderation/reports", {}),
+      adminRead("/api/moderation/messages", { status: "live", channel: "all", offset: 0 }),
+      adminRead("/api/moderation/messages", { status: "deleted", channel: "all", offset: 0 }),
+      adminRead("/api/moderation/accounts", { query: "", offset: 0 }),
+    ]);
+    document.getElementById("adminStatOpenReports").textContent = reports.openTotal;
+    document.getElementById("adminStatMessages").textContent = live.total;
+    document.getElementById("adminStatRemoved").textContent = deleted.total;
+    document.getElementById("adminStatAccounts").textContent = accounts.total;
+
+    const recentReports = document.getElementById("adminRecentReports");
+    recentReports.replaceChildren();
+    const openReports = reports.reports.filter((report) => !report.actions.length);
+    if (!openReports.length) appendEmpty(recentReports, "No open reports right now.");
+    else recentReports.append(...openReports.slice(0, 5).map(createInboxItem));
+
+    const recentMessages = document.getElementById("adminRecentMessages");
+    recentMessages.replaceChildren();
+    if (!live.messages.length) appendEmpty(recentMessages, "No live messages yet.");
+    for (const message of live.messages.slice(0, 5)) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "admin-activity-item";
+      const label = message.channel === "public" ? "Locker Room" : message.channel === "direct" ? "DM" : "Group";
+      item.append(
+        adminText("strong", `${message.username} (@${message.tag})`),
+        adminText("span", `${label} · ${new Date(message.createdAt).toLocaleString()}`),
+        adminText("p", message.body)
+      );
+      item.addEventListener("click", () => selectAdminSection("messages"));
+      recentMessages.append(item);
+    }
+    document.getElementById("adminOverviewUpdated").textContent = `Updated ${new Date().toLocaleString()} · Open reports shown from the newest ${reports.reports.length}${reports.limited ? " of 250+" : ""} reports.`;
+    statusElement.textContent = "Overview is up to date. Choose a section to review or take action.";
+  } finally {
+    refresh.disabled = false;
+  }
 }
 
 async function adminRead(path, filters) {
@@ -344,9 +390,16 @@ async function selectAdminSection(section) {
     if (name === section) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
+  for (const panel of Object.values(adminPanels)) panel.hidden = true;
+  inboxPanel.hidden = true;
+  reportPanel.hidden = true;
+  if (section === "overview") {
+    adminPanels.overview.hidden = false;
+    statusElement.textContent = "Loading activity overview...";
+    try { await loadAdminOverview(); } catch (error) { statusElement.textContent = error.message; }
+    return;
+  }
   if (section === "reports") {
-    adminPanels.messages.hidden = true;
-    adminPanels.accounts.hidden = true;
     showInbox();
     try {
       await loadInbox();
@@ -355,10 +408,6 @@ async function selectAdminSection(section) {
     }
     return;
   }
-  inboxPanel.hidden = true;
-  reportPanel.hidden = true;
-  adminPanels.messages.hidden = true;
-  adminPanels.accounts.hidden = true;
   adminPanels[section].hidden = false;
   statusElement.textContent = section === "messages" ? "Reviewing chat messages." : "Reviewing player accounts.";
   try {
@@ -370,6 +419,17 @@ async function selectAdminSection(section) {
 }
 
 Object.entries(adminTabs).forEach(([section, tab]) => tab.addEventListener("click", () => selectAdminSection(section)));
+document.querySelectorAll("[data-admin-section]").forEach((button) => button.addEventListener("click", () => {
+  if (button.dataset.adminStatus) {
+    messageStatus = button.dataset.adminStatus;
+    document.getElementById("adminLiveButton").classList.toggle("active", messageStatus === "live");
+    document.getElementById("adminDeletedButton").classList.toggle("active", messageStatus === "deleted");
+  }
+  selectAdminSection(button.dataset.adminSection);
+}));
+document.getElementById("adminOverviewRefresh").addEventListener("click", async () => {
+  try { await loadAdminOverview(); } catch (error) { statusElement.textContent = error.message; }
+});
 passwordForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   gateStatus.textContent = "Opening secure workspace...";

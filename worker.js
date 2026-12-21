@@ -1780,9 +1780,14 @@ export class AccountStore {
        LIMIT 250`
     ).toArray();
     const total = Number(this.one("SELECT COUNT(*) AS count FROM community_reports")?.count) || 0;
+    const openTotal = Number(this.one(
+      `SELECT COUNT(*) AS count FROM community_reports AS reports
+       WHERE NOT EXISTS (SELECT 1 FROM moderation_actions AS actions WHERE actions.report_id = reports.id)`
+    )?.count) || 0;
     return jsonResponse({
       reports: reportIds.map((entry) => this.moderationReport(entry.id)).filter(Boolean),
       total,
+      openTotal,
       limited: total > reportIds.length,
     });
   }

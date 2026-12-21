@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261220-admin-password-gate" />
+    <link rel="stylesheet" href="styles.css?v=20261221-admin-overview" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -44,7 +44,8 @@
           <aside class="admin-sidebar">
             <span class="eyebrow">Workspace</span>
             <nav class="admin-tabs" aria-label="Admin sections">
-              <button id="adminReportsTab" class="admin-tab active" type="button" aria-current="page">Reports</button>
+              <button id="adminOverviewTab" class="admin-tab active" type="button" aria-current="page">Overview</button>
+              <button id="adminReportsTab" class="admin-tab" type="button">Reports</button>
               <button id="adminMessagesTab" class="admin-tab" type="button">Messages</button>
               <button id="adminAccountsTab" class="admin-tab" type="button">Accounts</button>
             </nav>
@@ -52,6 +53,30 @@
           </aside>
           <div class="admin-content">
             <p id="moderationStatus" class="moderation-status" role="status">Select an admin section to begin.</p>
+
+        <section id="adminOverviewPanel" class="admin-panel admin-overview" aria-labelledby="adminOverviewTitle">
+          <div class="admin-overview-header">
+            <div><span class="eyebrow">Control Room</span><h2 id="adminOverviewTitle">At a Glance</h2></div>
+            <button id="adminOverviewRefresh" class="secondary-button" type="button">Refresh</button>
+          </div>
+          <p id="adminOverviewUpdated" class="admin-overview-updated">Loading current activity...</p>
+          <div class="admin-overview-stats" aria-label="Activity totals">
+            <button class="admin-stat" type="button" data-admin-section="reports"><span>Open reports</span><strong id="adminStatOpenReports">--</strong><small>Needs review</small></button>
+            <button class="admin-stat" type="button" data-admin-section="messages"><span>Live messages</span><strong id="adminStatMessages">--</strong><small>Public and private</small></button>
+            <button class="admin-stat" type="button" data-admin-section="messages" data-admin-status="deleted"><span>Removed posts</span><strong id="adminStatRemoved">--</strong><small>Archive</small></button>
+            <button class="admin-stat" type="button" data-admin-section="accounts"><span>Accounts</span><strong id="adminStatAccounts">--</strong><small>Player directory</small></button>
+          </div>
+          <div class="admin-overview-grid">
+            <section class="admin-overview-feed" aria-labelledby="adminRecentReportsTitle">
+              <div class="admin-overview-feed-heading"><h3 id="adminRecentReportsTitle">Recent Reports</h3><button type="button" data-admin-section="reports">View all</button></div>
+              <div id="adminRecentReports" class="admin-overview-items"></div>
+            </section>
+            <section class="admin-overview-feed" aria-labelledby="adminRecentMessagesTitle">
+              <div class="admin-overview-feed-heading"><h3 id="adminRecentMessagesTitle">Recent Messages</h3><button type="button" data-admin-section="messages">View all</button></div>
+              <div id="adminRecentMessages" class="admin-overview-items"></div>
+            </section>
+          </div>
+        </section>
 
         <section id="adminMessagesPanel" class="admin-panel" hidden>
           <div class="moderation-inbox-heading">
@@ -160,6 +185,6 @@
         </form>
       </dialog>
     </main>
-    <script src="moderation.js?v=20261220-admin-password-gate"></script>
+    <script src="moderation.js?v=20261221-admin-overview"></script>
   </body>
 </html>

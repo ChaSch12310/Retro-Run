@@ -566,6 +566,7 @@ try {
   assert.equal(inboxResponse.status, 200);
   const inbox = await inboxResponse.json();
   assert.equal(inbox.total, 3);
+  assert.equal(inbox.openTotal, 2);
   assert.equal(inbox.limited, false);
   assert.equal(inbox.reports.length, 3);
   assert.ok(inbox.reports.some((report) => report.id === playerReportData.reportId));
