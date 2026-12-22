@@ -9796,3 +9796,28 @@ body *::before,
 body *::after {
   font-family: "Pixelify Sans", monospace !important;
 }
+
+/* Let the pixel shapes breathe in longer copy without changing the arcade headings. */
+body p:not(.homepage-kicker):not(.eyebrow),
+body label,
+body input,
+body textarea,
+body select,
+body td,
+body .game-card-copy > span:last-child {
+  font-weight: 500 !important;
+  line-height: 1.4;
+}
+
+body .game-card-copy > span:last-child {
+  font-size: 0.88rem !important;
+}
+
+body .support-link {
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+body small {
+  font-size: max(0.72rem, 0.85em);
+}
