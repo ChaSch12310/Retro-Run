@@ -718,7 +718,7 @@ function parityFinaleRect(x, y, width, height, color) {
 
 function parityFinaleText(text, x, y, color = "#f6f3de", align = "left") {
   parityChallengeContext.fillStyle = color;
-  parityChallengeContext.font = 'bold 10px "Pixelify Sans", monospace';
+  parityChallengeContext.font = 'bold 10px "VT323", monospace';
   parityChallengeContext.textAlign = align;
   parityChallengeContext.fillText(text.toUpperCase(), x, y);
   parityChallengeContext.textAlign = "left";

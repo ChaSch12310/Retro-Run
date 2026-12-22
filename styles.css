@@ -1,8 +1,8 @@
 @font-face {
-  font-family: "Pixelify Sans";
-  src: url("assets/fonts/PixelifySans.ttf") format("truetype");
+  font-family: "VT323";
+  src: url("assets/fonts/VT323-Regular.ttf") format("truetype");
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 900;
   font-display: swap;
 }
 
@@ -36,7 +36,8 @@ body {
 body {
   margin: 0;
   min-height: 100dvh;
-  font-family: "Pixelify Sans", monospace;
+  font-family: "VT323", monospace;
+  font-size-adjust: 0.62;
   background:
     radial-gradient(circle at 20% 12%, rgba(255, 255, 255, 0.18), transparent 12%),
     radial-gradient(circle at 82% 9%, rgba(255, 255, 255, 0.12), transparent 10%),
@@ -6594,13 +6595,13 @@ button:active {
     display: none;
   }
 
-  .play-game-label {
+  .game-select-card:not(.featured-game-card) .play-game-label {
     margin: 0 6px 8px;
     padding: 9px 7px;
     font-size: 0;
   }
 
-  .play-game-label::after {
+  .game-select-card:not(.featured-game-card) .play-game-label::after {
     content: "Play";
     font-size: 0.68rem;
   }
@@ -9794,7 +9795,7 @@ body,
 body *,
 body *::before,
 body *::after {
-  font-family: "Pixelify Sans", monospace !important;
+  font-family: "VT323", monospace !important;
 }
 
 /* Let the pixel shapes breathe in longer copy without changing the arcade headings. */

@@ -305,21 +305,22 @@ assert.match(wranglerConfig, /"\/admin"/);
 assert.match(previewWranglerConfig, /"\/admin"/);
 assert.doesNotMatch(html, /More games coming soon/i);
 assert.doesNotMatch(styles, /library-coming-soon/);
-assert.match(html, /game\.js\?v=20261222-readable-pixel/);
-assert.match(html, /styles\.css\?v=20261222-readable-pixel/);
+assert.match(html, /game\.js\?v=20261222-vt323/);
+assert.match(html, /styles\.css\?v=20261222-vt323/);
 for (const page of [html, leaderboardHtml, moderationHtml]) {
-  assert.match(page, /assets\/fonts\/PixelifySans\.ttf/);
-  assert.match(page, /styles\.css\?v=20261222-readable-pixel/);
+  assert.match(page, /assets\/fonts\/VT323-Regular\.ttf/);
+  assert.match(page, /styles\.css\?v=20261222-vt323/);
 }
-assert.ok(fs.statSync(new URL("../assets/fonts/PixelifySans.ttf", import.meta.url)).size > 1000);
-assert.match(fs.readFileSync(new URL("../assets/fonts/OFL.txt", import.meta.url), "utf8"), /SIL OPEN FONT LICENSE/);
-assert.match(styles, /@font-face\s*\{[^}]*font-family: "Pixelify Sans"/);
-assert.match(styles, /body \*,\s*body \*::before,\s*body \*::after\s*\{\s*font-family: "Pixelify Sans", monospace !important;/);
+assert.ok(fs.statSync(new URL("../assets/fonts/VT323-Regular.ttf", import.meta.url)).size > 1000);
+assert.match(fs.readFileSync(new URL("../assets/fonts/VT323-OFL.txt", import.meta.url), "utf8"), /SIL OPEN FONT LICENSE/);
+assert.match(styles, /@font-face\s*\{[^}]*font-family: "VT323"/);
+assert.match(styles, /body \*,\s*body \*::before,\s*body \*::after\s*\{\s*font-family: "VT323", monospace !important;/);
+assert.match(styles, /font-size-adjust:\s*0\.62/);
 assert.match(styles, /body \.game-card-copy > span:last-child\s*\{\s*font-size: 0\.88rem !important;/);
 assert.match(styles, /body \.support-link\s*\{\s*font-size: 0\.82rem;/);
 for (const canvasSource of [source, pocketDynastySource, seasonalSource, seasonalParitySource]) {
   const fontAssignments = canvasSource.match(/(?:ctx|seasonalContext|parityChallengeContext)\.font = [^;]+;/g) || [];
-  assert.ok(fontAssignments.length > 0 && fontAssignments.every((assignment) => assignment.includes("Pixelify Sans")));
+  assert.ok(fontAssignments.length > 0 && fontAssignments.every((assignment) => assignment.includes("VT323")));
 }
 assert.match(source, /function searchPlayers\(/);
 assert.match(styles, /\.community-player-search\s*\{/);
@@ -331,8 +332,8 @@ assert.match(styles, /\.career-path-picker\s*\{/);
 assert.match(html, /id="pocketDynastyTrigger"/);
 assert.match(html, /id="pocketDynastyScreen"[^>]*hidden/);
 assert.match(html, /id="pocketDynastyCanvas"/);
-assert.match(html, /pocket-dynasty\.js\?v=20261222-readable-pixel/);
-assert.match(html, /seasonal-games\.js\?v=20261222-readable-pixel/);
+assert.match(html, /pocket-dynasty\.js\?v=20261222-vt323/);
+assert.match(html, /seasonal-games\.js\?v=20261222-vt323/);
 assert.match(pocketDynastySource, /const GAME_COUNT = 12/);
 assert.match(pocketDynastySource, /function callPlay\(type\)/);
 assert.match(pocketDynastySource, /function upgradePlayer\(playerId\)/);
@@ -665,7 +666,7 @@ assert.match(seasonalSource, /Santa hops down the chimney and pulls the present 
 assert.match(seasonalSource, /const SEASONAL_LANE_COUNT = 6/);
 assert.match(seasonalSource, /function beginSeasonalChallenge\(/);
 assert.match(seasonalSource, /function completeSeasonalFinale\(/);
-assert.match(html, /seasonal-parity\.js\?v=20261222-readable-pixel/);
+assert.match(html, /seasonal-parity\.js\?v=20261222-vt323/);
 assert.match(styles, /\.community-card\s*\{[^}]*overflow-x:\s*hidden/s);
 assert.match(styles, /\.community-social-player\s*\{[^}]*width:\s*100%[^}]*min-width:\s*0/s);
 assert.match(styles, /\.community-social-actions \.secondary-button\s*\{[^}]*padding:\s*5px 7px/s);
