@@ -330,7 +330,7 @@ assert.match(html, /id="pocketDynastyTrigger"/);
 assert.match(html, /id="pocketDynastyScreen"[^>]*hidden/);
 assert.match(html, /id="pocketDynastyCanvas"/);
 assert.match(html, /pocket-dynasty\.js\?v=20261222-retro-type/);
-assert.match(html, /seasonal-games\.js\?v=20261222-retro-type/);
+assert.match(html, /seasonal-games\.js\?v=20261222-holiday-cities/);
 assert.match(pocketDynastySource, /const GAME_COUNT = 12/);
 assert.match(pocketDynastySource, /function callPlay\(type\)/);
 assert.match(pocketDynastySource, /function upgradePlayer\(playerId\)/);
@@ -655,7 +655,7 @@ expectedSeasonalTitles.forEach((title) => {
 assert.equal((seasonalSource.match(/^    id: "[a-z0-9-]+",$/gm) || []).length, 25);
 assert.equal((seasonalSource.match(/^  "[a-z0-9-]+": \["/gm) || []).length, 25);
 assert.equal((seasonalSource.match(/^  "[a-z0-9-]+": \{ title:/gm) || []).length, 25);
-assert.match(seasonalSource, /"sleigh-bell-sprint": \["New York", "London", "Paris", "Tokyo"\]/);
+assert.match(seasonalSource, /"sleigh-bell-sprint": \["New York", "London", "Paris", "Tokyo", "Sydney"/);
 assert.match(seasonalSource, /obstacle: "Police Helicopter"/);
 assert.match(seasonalSource, /obstacle: "Greek Soldier"/);
 assert.match(seasonalSource, /title: "Rooftop Landing"/);
@@ -663,7 +663,7 @@ assert.match(seasonalSource, /Santa hops down the chimney and pulls the present 
 assert.match(seasonalSource, /const SEASONAL_LANE_COUNT = 6/);
 assert.match(seasonalSource, /function beginSeasonalChallenge\(/);
 assert.match(seasonalSource, /function completeSeasonalFinale\(/);
-assert.match(html, /seasonal-parity\.js\?v=20261222-retro-type/);
+assert.match(html, /seasonal-parity\.js\?v=20261222-holiday-cities/);
 assert.match(styles, /\.community-card\s*\{[^}]*overflow-x:\s*hidden/s);
 assert.match(styles, /\.community-social-player\s*\{[^}]*width:\s*100%[^}]*min-width:\s*0/s);
 assert.match(styles, /\.community-social-actions \.secondary-button\s*\{[^}]*padding:\s*5px 7px/s);
@@ -951,6 +951,16 @@ const finaleTargetRenderer = seasonalParitySource.slice(
   seasonalParitySource.indexOf("function parityDrawFinaleTarget()"),
   seasonalParitySource.indexOf("function parityDrawFinaleScene("),
 );
+const expandedHolidaySeasons = new Map([
+  ["sleigh-bell-sprint", ["New York", "London", "Paris", "Tokyo", "Sydney", "Rome", "Berlin", "Toronto", "Chicago", "Prague", "Vienna", "Rio de Janeiro"]],
+  ["menorah-light-quest", ["Jerusalem", "Safed", "Tiberias", "Athens", "Rhodes", "Alexandria", "Rome", "Istanbul"]],
+  ["seven-principles-journey", ["Los Angeles", "Oakland", "Chicago", "Detroit", "Atlanta", "Washington, D.C.", "New York"]],
+  ["pumpkin-panic", ["Salem", "New Orleans", "Edinburgh", "Prague", "Dublin"]],
+  ["turkey-trot-trouble", ["Boston", "New York", "Philadelphia", "Chicago", "Detroit"]],
+  ["midnight-rush", ["New York", "London", "Tokyo", "Sydney", "Rio de Janeiro"]],
+  ["firework-flyer", ["Boston", "Philadelphia", "Washington, D.C.", "New York", "Chicago", "San Francisco"]],
+  ["upside-down-arcade", ["Paris", "London", "New York", "Tokyo", "Berlin"]],
+]);
 allSeasonalGameIds.forEach((gameId) => {
   assert.match(finaleTargetRenderer, new RegExp(`"${gameId}"`), `${gameId} should have custom finale art`);
 });
@@ -980,7 +990,9 @@ allSeasonalGameIds.forEach((gameId) => {
   assert.equal(shelf.children.length, 1, `${gameId} should render one featured game`);
   shelf.children[0].click();
   profile.elements.get("seasonalStartButton").click();
-  assert.equal(profile.game.stages.length, 4, `${gameId} should have four levels`);
+  const expectedStages = expandedHolidaySeasons.get(gameId);
+  assert.equal(profile.game.stages.length, expectedStages?.length || 4, `${gameId} should have its own season length`);
+  if (expectedStages) assert.deepEqual([...profile.game.stages], expectedStages);
   assert.ok(profile.game.finaleTitle, `${gameId} should have a finale`);
   assert.deepEqual([...profile.game.laneDirections].sort(), [-1, 1]);
   const openingColors = profile.game.crosserColors;
@@ -1086,6 +1098,8 @@ function runParityProfile(profileId) {
 globalThis.__parityTest = {
   get state() { return parityState; },
   get level() { return parityLevel; },
+  get stageName() { return parityStageName(); },
+  get levelCount() { return parityLevelCount(); },
   get phase() { return parityChallengePhase; },
   get pranksterHits() { return parityPranksterHits; },
   get laneTime() { return parityPranksterLaneTime; },
@@ -1154,7 +1168,7 @@ parityHoliday.game.setLevel(0);
 parityHoliday.elements.get("seasonalStartButton").click();
 assert.equal(parityHoliday.game.state, "playing");
 assert.equal(parityHoliday.elements.get("seasonalOpponentValue").textContent, "Police Helis");
-assert.equal(parityHoliday.elements.get("seasonalGameNumberValue").textContent, "1 / 4");
+assert.equal(parityHoliday.elements.get("seasonalGameNumberValue").textContent, "1 / 12");
 const parityRows = parityHoliday.game.obstacleRows;
 let parityConsecutiveRows = 0;
 let parityMaxConsecutiveRows = 0;
@@ -1179,6 +1193,44 @@ assert.equal(parityHoliday.game.phase, "flight");
 parityHoliday.game.finishShot();
 assert.equal(parityHoliday.game.level, 1);
 assert.equal(parityHoliday.elements.get("seasonalStartButton").textContent, "Next Game");
+
+const christmasFifthGame = runParityProfile("sleigh-bell-sprint");
+christmasFifthGame.elements.get("seasonalGameShelf").children[0].click();
+christmasFifthGame.game.setLevel(3);
+christmasFifthGame.elements.get("seasonalStartButton").click();
+christmasFifthGame.game.forceChallenge();
+christmasFifthGame.game.setShot(70, 0);
+christmasFifthGame.game.launch();
+christmasFifthGame.game.finishShot();
+assert.equal(christmasFifthGame.game.level, 4);
+assert.equal(christmasFifthGame.game.stageName, "Sydney");
+assert.equal(christmasFifthGame.game.state, "menu");
+
+for (const [gameId, cities] of expandedHolidaySeasons) {
+  const profile = runParityProfile(gameId);
+  profile.elements.get("seasonalGameShelf").children[0].click();
+  assert.equal(profile.game.levelCount, cities.length, `${gameId} should show its full city season`);
+  assert.equal(profile.elements.get("seasonalGameNumberValue").textContent, `1 / ${cities.length}`);
+  profile.game.setLevel(cities.length - 1);
+  assert.equal(profile.game.stageName, cities.at(-1), `${gameId} should finish in its final city`);
+  assert.equal(profile.elements.get("seasonalGameNumberValue").textContent, `${cities.length} / ${cities.length}`);
+  profile.draws.length = 0;
+  profile.game.drawField();
+  profile.game.drawFinaleBackdrop();
+  assert.ok(profile.draws.length > 0 && profile.draws.every((draw) => typeof draw.color === "string"), `${gameId} should render its final city`);
+  profile.elements.get("seasonalStartButton").click();
+  if (gameId === "upside-down-arcade") {
+    profile.game.hitPranksters(50);
+  } else {
+    profile.game.forceChallenge();
+    profile.game.setShot(70, 0);
+    profile.game.launch();
+    profile.game.finishShot();
+  }
+  assert.equal(profile.game.state, "won", `${gameId} should finish after ${cities.length} games`);
+  assert.equal(profile.game.level, 0);
+  assert.match(profile.elements.get("seasonalOverlayText").textContent, new RegExp(`all ${cities.length} `, "i"));
+}
 
 for (const [gameId, stageColor] of [
   ["sleigh-bell-sprint", "#b9c8d0"],

@@ -54,7 +54,6 @@ const PARITY_START_ROW = 2;
 const PARITY_DISTANCE = 50;
 const PARITY_DOWNS = 4;
 const PARITY_FIRST_DOWN = 10;
-const PARITY_LEVELS = 4;
 const PARITY_PLAYER_WIDTH = 28;
 const PARITY_PLAYER_HEIGHT = 30;
 const PARITY_CHALLENGE_MS = 30000;
@@ -124,6 +123,14 @@ const PARITY_CITY_SCENES = [
   { roof: "#745665", alternate: "#886d74", trim: "#e4e8e3", window: "#f0cf75", street: "#294560" },
   { roof: "#64738b", alternate: "#7d8495", trim: "#f3e8dc", window: "#e9c17e", street: "#25425d" },
   { roof: "#435e77", alternate: "#526f87", trim: "#e5edf2", window: "#e54c56", street: "#183750" },
+  { roof: "#39728b", alternate: "#5789a0", trim: "#e4e0cf", window: "#ffcf7b", street: "#1d5065", stone: "#efeee4", shade: "#8eb7ca" },
+  { roof: "#a06c59", alternate: "#b88970", trim: "#efcfad", window: "#f5da8b", street: "#5b4253", stone: "#d5aa83", shade: "#9b755f" },
+  { roof: "#586d75", alternate: "#718990", trim: "#d8e0d9", window: "#f0c96a", street: "#293d51", stone: "#d4d7cf", shade: "#8d9999" },
+  { roof: "#526785", alternate: "#6e84a0", trim: "#eff1e6", window: "#efcd78", street: "#243c5a", stone: "#c8d6dd", shade: "#7893aa" },
+  { roof: "#4c617a", alternate: "#647a90", trim: "#e1e9e7", window: "#f1ca74", street: "#1a3652", stone: "#c4d1da", shade: "#6f879a" },
+  { roof: "#795d71", alternate: "#927688", trim: "#e9d5d1", window: "#f0c575", street: "#3a3452", stone: "#d7b7a4", shade: "#9d7d7c" },
+  { roof: "#785f72", alternate: "#92798b", trim: "#efded3", window: "#f0d58b", street: "#39384e", stone: "#d9c4aa", shade: "#a68d7f" },
+  { roof: "#a46d5b", alternate: "#bf8970", trim: "#f1d9b7", window: "#f4cf78", street: "#513d56", stone: "#ded3ba", shade: "#8e9f9c" },
 ];
 
 const PARITY_STAGE_SURFACES = {
@@ -199,6 +206,10 @@ function parityStages() {
   return SEASONAL_STAGE_SETS[parityGame.id];
 }
 
+function parityLevelCount() {
+  return parityStages().length;
+}
+
 function parityFinale() {
   return SEASONAL_FINALES[parityGame.id];
 }
@@ -258,7 +269,7 @@ function paritySyncHud() {
   paritySeasonBestValue = Math.max(paritySeasonBestValue, total);
   parityOpponent.textContent = route?.hazards || parityGame.obstacle;
   parityStage.textContent = parityStageName();
-  parityGameNumber.textContent = `${parityLevel + 1} / ${PARITY_LEVELS}`;
+  parityGameNumber.textContent = `${parityLevel + 1} / ${parityLevelCount()}`;
   parityDistanceLabel.textContent = parityIsAprilFoolsMode() ? "Pranksters Hit" : "Yards";
   parityDistance.textContent = parityIsAprilFoolsMode() ? parityPranksterHits : distance;
   parityMilestone.textContent = parityIsAprilFoolsMode() ? "50 hits" : "50 yds";
@@ -296,7 +307,7 @@ function parityOpenGame(gameId) {
   const game = parityGameById(gameId);
   if (!game) return;
   parityGame = game;
-  parityLevel = Math.max(0, Math.min(PARITY_LEVELS - 1, Number(localStorage.getItem(parityProgressKey())) || 0));
+  parityLevel = Math.max(0, Math.min(parityLevelCount() - 1, Number(localStorage.getItem(parityProgressKey())) || 0));
   parityAttemptsCount = 1;
   paritySeasonBestValue = 0;
   parityState = "menu";
@@ -354,7 +365,7 @@ function parityCreateObstacles() {
       parityObjects.push({
         row,
         direction,
-        speed: (isFlightLane ? 54 : 58) + (row % 5) * 5 + parityLevel * 3 + variant * 2,
+        speed: (isFlightLane ? 54 : 58) + (row % 5) * 5 + Math.min(parityLevel, 3) * 3 + variant * 2,
         x: index * spacing - spacing + paritySeed(row, 4) * 90,
         width: isFlightLane ? 76 : parityGame.id === "firework-flyer" ? 48 : 54 + (index % 2) * 8,
         height: 30,
@@ -460,11 +471,11 @@ function parityFailAprilFools(title, text) {
 
 function parityCompleteAprilFoolsStage() {
   paritySyncHud();
-  if (parityLevel >= PARITY_LEVELS - 1) {
+  if (parityLevel >= parityLevelCount() - 1) {
     parityState = "won";
     parityLevel = 0;
     paritySaveProgress();
-    paritySetOverlay("Season Complete", "You tagged 50 pranksters in all four backwards games.", "Play Again", parityGame.title, "replay");
+    paritySetOverlay("Season Complete", `You tagged 50 pranksters in all ${parityLevelCount()} backwards games.`, "Play Again", parityGame.title, "replay");
     return;
   }
   parityLevel += 1;
@@ -603,11 +614,11 @@ function parityFinishChallengeResult() {
     paritySetOverlay("Challenge Missed", `${PARITY_FINALE_MISSES[parityGame.id]} Restart ${parityStageName()} from the beginning.`, "Try Again", parityGame.holiday, "retry");
     return;
   }
-  if (parityLevel >= PARITY_LEVELS - 1) {
+  if (parityLevel >= parityLevelCount() - 1) {
     parityState = "won";
     parityLevel = 0;
     paritySaveProgress();
-    paritySetOverlay("Season Complete", `All four ${parityGame.holiday} games are complete.`, "Play Again", parityGame.title, "replay");
+    paritySetOverlay("Season Complete", `All ${parityLevelCount()} ${parityGame.holiday} games are complete.`, "Play Again", parityGame.title, "replay");
     return;
   }
   const success = parityFinale().success;
@@ -1232,20 +1243,22 @@ function parityDrawFinaleScene(time = performance.now()) {
 }
 
 function parityObstacleColors() {
-  if (parityGame.id === "sleigh-bell-sprint") return CHRISTMAS_CITY_HELICOPTER_COLORS[parityLevel];
+  if (parityGame.id === "sleigh-bell-sprint") return CHRISTMAS_CITY_HELICOPTER_COLORS[parityLevel % CHRISTMAS_CITY_HELICOPTER_COLORS.length];
   const palettes = [
     { body: parityGame.accent, trim: parityGame.secondary, glass: "#9fd7ef" },
     { body: parityGame.secondary, trim: parityGame.accent, glass: "#d8eef4" },
     { body: "#172333", trim: parityGame.accent, glass: parityGame.secondary },
     { body: "#f6f3de", trim: parityGame.secondary, glass: parityGame.accent },
   ];
-  return palettes[parityLevel];
+  const cityPalettes = [...palettes, ...SEASONAL_EXTRA_CROSSER_COLORS];
+  return cityPalettes[parityLevel % cityPalettes.length];
 }
 
 function parityDrawCityLandmark(rect, city, x, baseY, scale = 1) {
   const draw = (dx, dy, width, height, color) => rect(x + dx * scale, baseY + dy * scale, width * scale, height * scale, color);
-  const stone = ["#b9c8d0", "#d6bd9e", "#e8c8a9", "#e3e9e9"][city];
-  const shade = ["#7895aa", "#a38b7c", "#bc9b8b", "#aab6c6"][city];
+  const scene = PARITY_CITY_SCENES[city];
+  const stone = scene.stone || ["#b9c8d0", "#d6bd9e", "#e8c8a9", "#e3e9e9"][city];
+  const shade = scene.shade || ["#7895aa", "#a38b7c", "#bc9b8b", "#aab6c6"][city];
   if (city === 0) {
     draw(-22, -30, 44, 30, stone);
     draw(-16, -47, 32, 17, stone);
@@ -1271,7 +1284,7 @@ function parityDrawCityLandmark(rect, city, x, baseY, scale = 1) {
       draw(-18 + i * 4, -22 - i * 10, 4, 18, stone);
       draw(14 - i * 4, -22 - i * 10, 4, 18, stone);
     }
-  } else {
+  } else if (city === 3) {
     draw(-22, -5, 44, 5, stone);
     draw(-18, -17, 36, 6, "#d94c45");
     draw(-13, -33, 26, 6, stone);
@@ -1282,6 +1295,51 @@ function parityDrawCityLandmark(rect, city, x, baseY, scale = 1) {
     draw(8, -31, 5, 14, "#d94c45");
     draw(-9, -47, 4, 14, stone);
     draw(5, -47, 4, 14, stone);
+  } else if (city === 4) {
+    draw(-30, -6, 60, 6, shade);
+    for (let sail = 0; sail < 3; sail += 1) {
+      const offset = -23 + sail * 17;
+      draw(offset, -20, 15, 14, stone);
+      draw(offset + 4, -36, 11, 16, stone);
+      draw(offset + 9, -46, 6, 10, stone);
+    }
+  } else if (city === 5) {
+    draw(-28, -25, 56, 25, stone);
+    draw(-24, -34, 48, 9, stone);
+    draw(-20, -42, 40, 8, shade);
+    for (let column = -21; column <= 16; column += 11) draw(column, -20, 6, 12, shade);
+  } else if (city === 6) {
+    draw(-28, -41, 56, 8, stone);
+    draw(-25, -46, 50, 5, shade);
+    draw(-13, -51, 26, 5, stone);
+    for (let column = -22; column <= 18; column += 10) draw(column, -33, 5, 33, stone);
+  } else if (city === 7) {
+    draw(-5, -76, 10, 76, stone);
+    draw(-19, -48, 38, 9, shade);
+    draw(-13, -56, 26, 8, stone);
+    draw(-2, -86, 4, 10, shade);
+  } else if (city === 8) {
+    draw(-20, -52, 22, 52, shade);
+    draw(2, -69, 20, 69, stone);
+    draw(-16, -65, 14, 13, stone);
+    draw(8, -79, 4, 10, shade);
+  } else if (city === 9) {
+    draw(-28, -8, 56, 8, shade);
+    for (const offset of [-18, 13]) {
+      draw(offset - 7, -37, 14, 29, stone);
+      draw(offset - 4, -49, 8, 12, stone);
+      draw(offset - 2, -59, 4, 10, shade);
+    }
+  } else if (city === 10) {
+    draw(-24, -24, 48, 24, stone);
+    draw(-16, -36, 32, 12, shade);
+    draw(-7, -61, 14, 25, stone);
+    draw(-3, -77, 6, 16, shade);
+  } else {
+    draw(-28, -8, 56, 8, shade);
+    draw(-5, -43, 10, 35, stone);
+    draw(-24, -39, 48, 8, stone);
+    draw(-7, -57, 14, 14, stone);
   }
 }
 
@@ -1555,7 +1613,8 @@ function parityDrawField() {
   const fieldLeft = 38;
   const fieldRight = PARITY_WIDTH - 38;
   const theme = PARITY_FIELD_THEMES[parityGame.id];
-  const stageSurfaces = PARITY_STAGE_SURFACES[parityGame.id]?.[parityLevel] || theme.surface;
+  const surfaces = PARITY_STAGE_SURFACES[parityGame.id];
+  const stageSurfaces = surfaces?.[parityLevel % surfaces.length] || theme.surface;
   parityRect(0, 0, PARITY_WIDTH, PARITY_HEIGHT, theme.edge);
   const firstRow = Math.floor(parityCameraRow) - 1;
   for (let row = firstRow; row <= firstRow + PARITY_VISIBLE_ROWS + 2; row += 1) {

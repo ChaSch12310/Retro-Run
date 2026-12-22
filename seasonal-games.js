@@ -601,17 +601,17 @@ const SEASONAL_PROFILES = {
 };
 
 const SEASONAL_STAGE_SETS = {
-  "sleigh-bell-sprint": ["New York", "London", "Paris", "Tokyo"],
-  "menorah-light-quest": ["Old City", "Stone Market", "Temple Steps", "Lantern Square"],
-  "seven-principles-journey": ["Unity Block", "Purpose Park", "Creativity Square", "Community Hall"],
-  "pumpkin-panic": ["Lantern Lane", "Ghost Town", "Monster Market", "Midnight Manor"],
-  "turkey-trot-trouble": ["Main Street", "Balloon Row", "Band Boulevard", "Parade Plaza"],
-  "midnight-rush": ["Times Square", "Harbor Lights", "Neon Crossing", "Clocktower Plaza"],
+  "sleigh-bell-sprint": ["New York", "London", "Paris", "Tokyo", "Sydney", "Rome", "Berlin", "Toronto", "Chicago", "Prague", "Vienna", "Rio de Janeiro"],
+  "menorah-light-quest": ["Jerusalem", "Safed", "Tiberias", "Athens", "Rhodes", "Alexandria", "Rome", "Istanbul"],
+  "seven-principles-journey": ["Los Angeles", "Oakland", "Chicago", "Detroit", "Atlanta", "Washington, D.C.", "New York"],
+  "pumpkin-panic": ["Salem", "New Orleans", "Edinburgh", "Prague", "Dublin"],
+  "turkey-trot-trouble": ["Boston", "New York", "Philadelphia", "Chicago", "Detroit"],
+  "midnight-rush": ["New York", "London", "Tokyo", "Sydney", "Rio de Janeiro"],
   "heartbreaker-highway": ["Rose Row", "Cupid Crossing", "Candy Corner", "Heartlight Bridge"],
   "lucky-clover-chase": ["Green Village", "Clover Fields", "Emerald Hills", "Rainbow Road"],
   "egg-hunt-dash": ["Tulip Garden", "Hedge Maze", "Bunny Burrow", "Golden Meadow"],
   "lantern-dragon-run": ["Lantern Street", "Firework Market", "Dragon Gate", "Festival Square"],
-  "firework-flyer": ["Capital Run", "River Show", "Liberty Harbor", "Grand Finale"],
+  "firework-flyer": ["Boston", "Philadelphia", "Washington, D.C.", "New York", "Chicago", "San Francisco"],
   "groundhog-loop": ["First Morning", "Shadow Street", "Clockwork Park", "Tomorrow Tunnel"],
   "float-frenzy": ["Canal Street", "Bead Boulevard", "Brass Band Bend", "Royal Float Row"],
   "color-rush": ["Pink Powder Path", "Blue Burst Block", "Golden Cloud Way", "Rainbow Square"],
@@ -619,7 +619,7 @@ const SEASONAL_STAGE_SETS = {
   "moonlight-delivery": ["Moon Crescent Row", "Family Street", "Lantern Market", "Celebration Court"],
   "marigold-path": ["Marigold Gate", "Memory Bridge", "Candle Plaza", "Remembrance Hill"],
   "planet-patrol": ["City Park", "River Rescue", "Wildlife Way", "Clean Earth Center"],
-  "upside-down-arcade": ["Backward Block", "Bouncy Boulevard", "Invisible Avenue", "Silly Square"],
+  "upside-down-arcade": ["Paris", "London", "New York", "Tokyo", "Berlin"],
   "sun-chase": ["Sunrise Beach", "Dune Dash", "Golden Hills", "Sunset Summit"],
   "harvest-moon-maze": ["Cornfield Crossing", "Hay Bale Bend", "Tractor Trail", "Harvest Moon Farm"],
   "snow-day-sled-escape": ["Schoolyard Hill", "Pine Pass", "Frozen Pond", "Summit Slope"],
@@ -661,6 +661,25 @@ const CHRISTMAS_CITY_HELICOPTER_COLORS = [
   { body: "#d64035", trim: "#f6f3de", glass: "#9fd7ef" },
   { body: "#2457a6", trim: "#f0bf43", glass: "#b7def2" },
   { body: "#f1f1ea", trim: "#d64035", glass: "#68b7dc" },
+  { body: "#236d82", trim: "#f3d56b", glass: "#95dcf1" },
+  { body: "#a23b47", trim: "#f1dfb8", glass: "#b5ddec" },
+  { body: "#4e605d", trim: "#e6b955", glass: "#9acfe0" },
+  { body: "#c64343", trim: "#f1f0e7", glass: "#91cfe9" },
+  { body: "#385b8c", trim: "#f0c86b", glass: "#8ed5eb" },
+  { body: "#694981", trim: "#e9d8a9", glass: "#b4ddec" },
+  { body: "#2c7568", trim: "#f4d487", glass: "#a3dce8" },
+  { body: "#bc6844", trim: "#f7e4bd", glass: "#8ed2e8" },
+];
+
+const SEASONAL_EXTRA_CROSSER_COLORS = [
+  { body: "#355d90", trim: "#f3ce71", glass: "#98d3eb" },
+  { body: "#ad5749", trim: "#f7e7ba", glass: "#b0ddea" },
+  { body: "#477962", trim: "#f1c765", glass: "#9cdaed" },
+  { body: "#7860a0", trim: "#f5d9a1", glass: "#a2d1e9" },
+  { body: "#af6837", trim: "#e8e7dc", glass: "#81c9e3" },
+  { body: "#326e7a", trim: "#f1cd83", glass: "#a4e1ee" },
+  { body: "#9c465f", trim: "#dcebc9", glass: "#9ccfe8" },
+  { body: "#526c3f", trim: "#f3dfa4", glass: "#86c8e4" },
 ];
 
 SEASONAL_GAMES.forEach((game) => {
@@ -719,7 +738,6 @@ let seasonalPlayer = { x: 256, y: 555, targetX: 256, targetY: 555, width: 28, he
 
 const SEASONAL_CANVAS_WIDTH = 540;
 const SEASONAL_CANVAS_HEIGHT = 720;
-const SEASONAL_LEVEL_COUNT = 4;
 const SEASONAL_LANE_COUNT = 6;
 const SEASONAL_START_X = 256;
 const SEASONAL_START_Y = 555;
@@ -756,6 +774,10 @@ function currentSeasonalStages() {
   return SEASONAL_STAGE_SETS[activeSeasonalGame.id] || ["Opening Run", "Crossing Two", "Challenge Three", "Final Route"];
 }
 
+function seasonalLevelCount() {
+  return currentSeasonalStages().length;
+}
+
 function currentSeasonalFinale() {
   return SEASONAL_FINALES[activeSeasonalGame.id];
 }
@@ -766,7 +788,7 @@ function currentSeasonalStageName() {
 
 function currentSeasonalCrosserColors() {
   if (activeSeasonalGame.id === "sleigh-bell-sprint") {
-    return CHRISTMAS_CITY_HELICOPTER_COLORS[seasonalLevel] || CHRISTMAS_CITY_HELICOPTER_COLORS[0];
+    return CHRISTMAS_CITY_HELICOPTER_COLORS[seasonalLevel % CHRISTMAS_CITY_HELICOPTER_COLORS.length];
   }
   const levelPalettes = [
     { body: activeSeasonalGame.accent, trim: activeSeasonalGame.secondary, glass: "#9fd7ef" },
@@ -774,7 +796,8 @@ function currentSeasonalCrosserColors() {
     { body: "#172333", trim: activeSeasonalGame.accent, glass: activeSeasonalGame.secondary },
     { body: "#f6f3de", trim: activeSeasonalGame.secondary, glass: activeSeasonalGame.accent },
   ];
-  return levelPalettes[seasonalLevel] || levelPalettes[0];
+  const palettes = [...levelPalettes, ...SEASONAL_EXTRA_CROSSER_COLORS];
+  return palettes[seasonalLevel % palettes.length];
 }
 
 function setSeasonalOverlay(title, text, buttonText, kicker) {
@@ -791,7 +814,7 @@ function syncSeasonalHud() {
   seasonalScore.textContent = seasonalRunScore;
   seasonalObjective.textContent = seasonalState === "challenge"
     ? `${currentSeasonalFinale().target} Challenge`
-    : `L${seasonalLevel + 1} / ${SEASONAL_LEVEL_COUNT} · Row ${seasonalRowsCrossed} / ${SEASONAL_LANE_COUNT}`;
+    : `L${seasonalLevel + 1} / ${seasonalLevelCount()} · Row ${seasonalRowsCrossed} / ${SEASONAL_LANE_COUNT}`;
   seasonalTime.textContent = Math.max(0, Math.ceil(seasonalTimeLeft));
   seasonalLives.textContent = seasonalRunLives;
   seasonalBest.textContent = currentSeasonalBest();
@@ -853,9 +876,9 @@ function createSeasonalLanes() {
   const obstacleWidth = activeSeasonalGame.id === "sleigh-bell-sprint" ? 72 : 56;
   for (let lane = 0; lane < SEASONAL_LANE_COUNT; lane += 1) {
     const direction = (lane + seasonalLevel) % 2 === 0 ? 1 : -1;
-    const spacing = Math.max(172, 224 - seasonalLevel * 9 - lane * 3);
+    const spacing = Math.max(172, 224 - Math.min(seasonalLevel, 3) * 9 - lane * 3);
     const count = Math.ceil((SEASONAL_CANVAS_WIDTH + 120) / spacing) + 1;
-    const speed = Math.min(128, 72 + seasonalLevel * 9 + lane * 5);
+    const speed = Math.min(128, 72 + Math.min(seasonalLevel, 3) * 9 + lane * 5);
     const offset = (lane * 83 + seasonalLevel * 47) % spacing;
     for (let index = 0; index < count; index += 1) {
       seasonalObjects.push({
@@ -926,7 +949,7 @@ function finishSeasonalRun(won) {
   setSeasonalOverlay(
     won ? "Challenge Complete" : "Run Over",
     won
-      ? `All four levels cleared. Final score: ${seasonalRunScore}.`
+      ? `All ${seasonalLevelCount()} levels cleared. Final score: ${seasonalRunScore}.`
       : `You reached ${currentSeasonalStageName()}. Try the crossing again.`,
     won ? "Play Again" : "Try Again",
     won ? "All Levels Clear" : "One More Run"
@@ -1003,7 +1026,7 @@ function attemptSeasonalChallenge() {
 }
 
 function completeSeasonalFinale() {
-  if (seasonalLevel >= SEASONAL_LEVEL_COUNT - 1) {
+  if (seasonalLevel >= seasonalLevelCount() - 1) {
     finishSeasonalRun(true);
     return;
   }
@@ -1257,7 +1280,7 @@ function drawSeasonalScene() {
   drawSeasonalBackground();
   seasonalObjects.forEach(drawSeasonalObject);
   drawSeasonalPlayer();
-  const progress = (seasonalLevel + seasonalRowsCrossed / SEASONAL_LANE_COUNT) / SEASONAL_LEVEL_COUNT;
+  const progress = (seasonalLevel + seasonalRowsCrossed / SEASONAL_LANE_COUNT) / seasonalLevelCount();
   drawPixelRect(18, 18, 504, 18, "#0b1520");
   drawPixelRect(22, 22, 496 * progress, 10, activeSeasonalGame.secondary);
 }
