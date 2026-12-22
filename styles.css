@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("assets/fonts/PixelifySans.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 html,
 body {
   height: 100%;
@@ -28,7 +36,7 @@ body {
 body {
   margin: 0;
   min-height: 100dvh;
-  font-family: "Arial Black", Impact, "Trebuchet MS", sans-serif;
+  font-family: "Pixelify Sans", monospace;
   background:
     radial-gradient(circle at 20% 12%, rgba(255, 255, 255, 0.18), transparent 12%),
     radial-gradient(circle at 82% 9%, rgba(255, 255, 255, 0.12), transparent 10%),
@@ -9779,4 +9787,12 @@ body.retro-keyboard-open textarea:read-only {
     white-space: nowrap;
     font-size: 0.75rem;
   }
+}
+
+/* Keep every screen on one arcade typeface, including legacy component rules. */
+body,
+body *,
+body *::before,
+body *::after {
+  font-family: "Pixelify Sans", monospace !important;
 }

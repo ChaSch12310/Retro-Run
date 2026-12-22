@@ -1045,7 +1045,7 @@
     ctx.strokeStyle = "#f6efcf";
     ctx.lineWidth = 3;
     ctx.strokeRect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
-    ctx.font = "bold 12px monospace";
+    ctx.font = 'bold 12px "Pixelify Sans", monospace';
     ctx.textAlign = "center";
     const baseYard = state.game?.yard || 20;
     for (let marker = -10; marker <= 70; marker += 10) {
@@ -1107,7 +1107,7 @@
       const isRunner = runtime.runner === receiver;
       pixelPlayer(receiver.x, receiver.y, TEAM.primary, TEAM.secondary, 1, 0.95, isRunner);
       ctx.fillStyle = "#f6efcf";
-      ctx.font = "bold 10px monospace";
+      ctx.font = 'bold 10px "Pixelify Sans", monospace';
       ctx.textAlign = "center";
       ctx.fillText(receiver.label, receiver.x, receiver.y - 27);
     });

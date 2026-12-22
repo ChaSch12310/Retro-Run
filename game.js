@@ -9895,7 +9895,7 @@ function drawBasketballPlayerSprite(x, y, facing, flash, frame) {
 
 function drawSpriteNumber(number, centerX, baselineY, color) {
   const previousAlign = ctx.textAlign;
-  ctx.font = 'bold 8px "Arial Black", Impact, sans-serif';
+  ctx.font = 'bold 8px "Pixelify Sans", monospace';
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.lineWidth = 2;
@@ -9984,13 +9984,13 @@ function drawHudChip(x, y, width, height, text) {
 
 function drawLabel(text, x, y, color, size) {
   ctx.fillStyle = color;
-  ctx.font = `bold ${size}px "Arial Black", Impact, sans-serif`;
+  ctx.font = `bold ${size}px "Pixelify Sans", monospace`;
   ctx.textBaseline = "alphabetic";
   ctx.fillText(text, x, y);
 }
 
 function drawOutlinedLabel(text, x, y, color, outline, size) {
-  ctx.font = `bold ${size}px "Arial Black", Impact, sans-serif`;
+  ctx.font = `bold ${size}px "Pixelify Sans", monospace`;
   ctx.textBaseline = "alphabetic";
   ctx.lineJoin = "miter";
   ctx.lineWidth = 4;

@@ -1197,10 +1197,10 @@ function drawSeasonalChallenge() {
   drawPixelRect(0, 0, SEASONAL_CANVAS_WIDTH, SEASONAL_CANVAS_HEIGHT, activeSeasonalGame.sky);
   drawPixelRect(0, 430, SEASONAL_CANVAS_WIDTH, 290, activeSeasonalGame.ground);
   seasonalContext.fillStyle = "#f6f3de";
-  seasonalContext.font = "bold 23px monospace";
+  seasonalContext.font = 'bold 23px "Pixelify Sans", monospace';
   seasonalContext.textAlign = "center";
   seasonalContext.fillText(finale.title.toUpperCase(), 270, 75);
-  seasonalContext.font = "bold 12px monospace";
+  seasonalContext.font = 'bold 12px "Pixelify Sans", monospace';
   seasonalContext.fillText(
     seasonalChallengeInputDelay > 0 ? "GET READY..." : finale.instruction,
     270,
@@ -1219,7 +1219,7 @@ function drawSeasonalChallenge() {
     drawPixelRect(targetX + 22, 310, 84, 110, activeSeasonalGame.secondary);
   }
   seasonalContext.fillStyle = "#0b1520";
-  seasonalContext.font = "bold 14px monospace";
+  seasonalContext.font = 'bold 14px "Pixelify Sans", monospace';
   seasonalContext.fillText(finale.target.toUpperCase(), targetX + 64, 375);
   drawPixelRect(targetX - 6, 492, 140, 8, activeSeasonalGame.secondary);
   drawSeasonalPlayer();
