@@ -22,6 +22,11 @@ const MAX_FRIEND_CONVERSATIONS = 100;
 const CHAT_HISTORY_LIMIT = 50;
 const CHAT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const ADMIN_SESSION_MS = 15 * 60 * 1000;
+const ADMIN_CODE_MS = 10 * 60 * 1000;
+const ADMIN_VERIFICATION_MS = 5 * 60 * 1000;
+const ADMIN_CODE_ATTEMPTS = 5;
+const ADMIN_CODE_REQUESTS_PER_WINDOW = 3;
+const ADMIN_EMAIL = "retrorun@schwartzdev.com";
 const ADMIN_PAGE_SIZE = 50;
 const PLAYER_REPORT_REASONS = new Set([
   "harassment",
@@ -1474,7 +1479,7 @@ export class AccountStore {
       });
       return { sent: true, error: "" };
     } catch (error) {
-      console.error("Retro Run report email failed", {
+      console.error("Retro Run email failed", {
         recipient,
         code: error?.code || "unknown",
         message: error instanceof Error ? error.message : "Unknown email error",
@@ -1600,8 +1605,93 @@ export class AccountStore {
     return { moderator: moderator || { id: "moderation-admin", tag: adminTag } };
   }
 
+  async handleAdminCodeRequest(request) {
+    await readJson(request);
+    const rate = await this.consumeAuthAttempt(request, "moderation-code-request");
+    if (!rate.allowed) {
+      return errorResponse("Too many codes requested. Try again in 15 minutes.", 429, {
+        "Retry-After": String(rate.retryAfter),
+      });
+    }
+    const requests = this.one("SELECT attempts FROM auth_limits WHERE rate_key = ?", rate.rateKey);
+    if (Number(requests?.attempts) > ADMIN_CODE_REQUESTS_PER_WINDOW) {
+      return errorResponse("Too many codes requested. Try again in 15 minutes.", 429, {
+        "Retry-After": String(Math.ceil(AUTH_WINDOW_MS / 1000)),
+      });
+    }
+    if (!this.env.ADMIN_ACCESS_EMAIL?.send) {
+      return errorResponse("Admin email is unavailable. Contact the site owner.", 503);
+    }
+    const now = Date.now();
+    const challengeId = crypto.randomUUID();
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100_000_000).padStart(8, "0");
+    this.sql.exec("DELETE FROM admin_challenges WHERE expires_at < ?", now - 24 * 60 * 60 * 1000);
+    this.sql.exec(
+      `INSERT INTO admin_challenges (id, code_hash, created_at, expires_at, attempts)
+       VALUES (?, ?, ?, ?, 0)`,
+      challengeId, await sha256(`${challengeId}:${code}`), now, now + ADMIN_CODE_MS
+    );
+    const delivery = await this.sendReportEmail(
+      this.env.ADMIN_ACCESS_EMAIL,
+      ADMIN_EMAIL,
+      "Retro Run admin sign-in code",
+      `Your Retro Run admin sign-in code is ${code}. It expires in 10 minutes. If you did not request this, ignore this message.`,
+      "Retro Run Admin"
+    );
+    if (!delivery.sent) {
+      this.sql.exec("DELETE FROM admin_challenges WHERE id = ?", challengeId);
+      return errorResponse("Could not send the admin code. Try again later.", 503);
+    }
+    return jsonResponse({ challengeId, expiresAt: now + ADMIN_CODE_MS });
+  }
+
+  async handleAdminCodeVerify(request) {
+    const body = await readJson(request);
+    const challengeId = String(body.challengeId || "");
+    const code = String(body.code || "").trim();
+    if (!/^[a-f0-9-]{36}$/i.test(challengeId) || !/^\d{8}$/.test(code)) {
+      return errorResponse("Enter the eight-digit code from your email.");
+    }
+    const rate = await this.consumeAuthAttempt(request, "moderation-code-verify");
+    if (!rate.allowed) return errorResponse("Too many attempts. Try again later.", 429);
+    const challenge = this.one("SELECT * FROM admin_challenges WHERE id = ?", challengeId);
+    const now = Date.now();
+    if (!challenge || challenge.expires_at <= now || challenge.consumed_at || challenge.verified_at
+      || challenge.attempts >= ADMIN_CODE_ATTEMPTS) {
+      return errorResponse("Code expired or unavailable. Request a new code.", 401);
+    }
+    this.sql.exec("UPDATE admin_challenges SET attempts = attempts + 1 WHERE id = ?", challengeId);
+    if (!await secureStringEqual(await sha256(`${challengeId}:${code}`), challenge.code_hash)) {
+      return errorResponse("Incorrect code. Check the email and try again.", 401);
+    }
+    const verificationToken = randomToken();
+    this.sql.exec(
+      "UPDATE admin_challenges SET verification_hash = ?, verified_at = ? WHERE id = ?",
+      await sha256(verificationToken), now, challengeId
+    );
+    return jsonResponse({ challengeId, verificationToken, expiresAt: now + ADMIN_VERIFICATION_MS });
+  }
+
   async handleAdminSession(request) {
     const body = await readJson(request);
+    const challengeId = String(body.challengeId || "");
+    const verificationToken = String(body.verificationToken || "");
+    if (!/^[a-f0-9-]{36}$/i.test(challengeId) || !/^[A-Za-z0-9_-]{40,60}$/.test(verificationToken)) {
+      return errorResponse("Verify your email before entering the admin password.", 403);
+    }
+    const challenge = this.one("SELECT * FROM admin_challenges WHERE id = ?", challengeId);
+    const now = Date.now();
+    if (!challenge || !challenge.verified_at || challenge.consumed_at || challenge.expires_at <= now
+      || challenge.verified_at + ADMIN_VERIFICATION_MS <= now
+      || !await secureStringEqual(await sha256(verificationToken), challenge.verification_hash)) {
+      return errorResponse("Email verification expired. Request a new code.", 403);
+    }
+    // A password attempt consumes the email proof, even if the password is wrong.
+    const claimed = this.sql.exec(
+      "UPDATE admin_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL RETURNING id",
+      now, challengeId
+    ).toArray();
+    if (!claimed.length) return errorResponse("Email verification was already used.", 403);
     const authentication = await this.authenticateModerator(request, body);
     if (authentication.response) return authentication.response;
     const token = randomToken();
@@ -2331,6 +2421,12 @@ export class AccountStore {
       }
       if (url.pathname === "/api/moderation/session" && request.method === "POST") {
         return await this.handleAdminSession(request);
+      }
+      if (url.pathname === "/api/moderation/code/request" && request.method === "POST") {
+        return await this.handleAdminCodeRequest(request);
+      }
+      if (url.pathname === "/api/moderation/code/verify" && request.method === "POST") {
+        return await this.handleAdminCodeVerify(request);
       }
       if (url.pathname === "/api/moderation/session/revoke" && request.method === "POST") {
         return await this.handleAdminSessionRevoke(request);

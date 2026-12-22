@@ -110,6 +110,21 @@ async function api(path, { method = "GET", body, cookie = "" } = {}) {
   }));
 }
 
+async function verifiedAdminProof() {
+  const requested = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  assert.equal(requested.status, 200);
+  const { challengeId } = await requested.json();
+  const email = sentAdminCodes.at(-1);
+  assert.equal(email.to, "retrorun@schwartzdev.com");
+  const code = email.text.match(/\b\d{8}\b/)?.[0];
+  assert.ok(code, "The Cloudflare email must contain an eight-digit code.");
+  const verified = await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId, code },
+  });
+  assert.equal(verified.status, 200);
+  return verified.json();
+}
+
 const displayNames = {
   alice_chat: "Alice Runner",
   bob_chat: "Bob Runner",
@@ -503,19 +518,38 @@ try {
   })).status, 403);
   assert.equal((await api("/api/moderation/session", {
     method: "POST", body: { password: "wrong-password" },
+  })).status, 403, "Password-only admin access must be blocked.");
+  const firstCodeRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  assert.equal(firstCodeRequest.status, 200);
+  const { challengeId: firstChallengeId } = await firstCodeRequest.json();
+  const firstCode = sentAdminCodes.at(-1).text.match(/\b\d{8}\b/)?.[0];
+  assert.equal((await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId: firstChallengeId, code: firstCode === "00000000" ? "00000001" : "00000000" },
   })).status, 401);
+  const firstVerified = await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId: firstChallengeId, code: firstCode },
+  });
+  assert.equal(firstVerified.status, 200);
+  const firstProof = await firstVerified.json();
+  assert.equal((await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId: firstChallengeId, code: firstCode },
+  })).status, 401, "Codes must not be verified twice.");
+  assert.equal((await api("/api/moderation/session", {
+    method: "POST", body: { ...firstProof, password: "wrong-password" },
+  })).status, 401);
+  assert.equal((await api("/api/moderation/session", {
+    method: "POST", body: { ...firstProof, password: "test-moderation-password" },
+  })).status, 403, "An email proof must be consumed even when the password is wrong.");
+  const secondProof = await verifiedAdminProof();
   const adminSession = await api("/api/moderation/session", {
-    method: "POST", body: { password: "test-moderation-password" },
+    method: "POST", body: { ...secondProof, password: "test-moderation-password" },
   });
   assert.equal(adminSession.status, 200);
   const { token, expiresAt } = await adminSession.json();
   assert.ok(expiresAt > Date.now());
-  assert.equal((await api("/api/moderation/code/request", {
-    method: "POST", body: {},
-  })).status, 404, "Removed email routes must not accept requests.");
-  assert.equal((await api("/api/moderation/code/verify", {
-    method: "POST", body: {},
-  })).status, 404);
+  assert.equal((await api("/api/moderation/session", {
+    method: "POST", body: { ...secondProof, password: "test-moderation-password" },
+  })).status, 403, "A verified email proof cannot create two sessions.");
 
   const moderationReport = await api("/api/moderation/report", {
     method: "POST",
@@ -836,8 +870,12 @@ try {
   });
   assert.equal(officialReport.status, 201);
   const officialReportId = (await officialReport.json()).reportId;
+  const thirdProof = await verifiedAdminProof();
+  assert.equal((await api("/api/moderation/code/request", {
+    method: "POST", body: {},
+  })).status, 429, "Email requests must be rate-limited.");
   const adminSessionAgain = await api("/api/moderation/session", {
-    method: "POST", body: { password: "test-moderation-password" },
+    method: "POST", body: { ...thirdProof, password: "test-moderation-password" },
   });
   const freshAdminToken = (await adminSessionAgain.json()).token;
   const officialReportView = (await (await api("/api/moderation/report", {
@@ -848,6 +886,28 @@ try {
   assert.equal((await api("/api/moderation/action", {
     method: "POST", body: { token: freshAdminToken, reportId: officialReportId, action: "ban-account" },
   })).status, 403);
+
+  sql.exec("DELETE FROM auth_limits");
+  const expiredRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  const { challengeId: expiredId } = await expiredRequest.json();
+  const expiredCode = sentAdminCodes.at(-1).text.match(/\b\d{8}\b/)[0];
+  sql.exec("UPDATE admin_challenges SET expires_at = ? WHERE id = ?", Date.now() - 1, expiredId);
+  assert.equal((await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId: expiredId, code: expiredCode },
+  })).status, 401, "Expired email codes must be rejected.");
+
+  const lockedRequest = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  const { challengeId: lockedId } = await lockedRequest.json();
+  const lockedCode = sentAdminCodes.at(-1).text.match(/\b\d{8}\b/)[0];
+  const badCode = lockedCode === "00000000" ? "00000001" : "00000000";
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal((await api("/api/moderation/code/verify", {
+      method: "POST", body: { challengeId: lockedId, code: badCode },
+    })).status, 401);
+  }
+  assert.equal((await api("/api/moderation/code/verify", {
+    method: "POST", body: { challengeId: lockedId, code: lockedCode },
+  })).status, 401, "The right code must not work after five wrong guesses.");
   console.log("Retro Run Locker Room, friend chat, and report tests passed.");
 } finally {
   database.close();

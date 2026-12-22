@@ -7,7 +7,7 @@
     <title>Admin Control Center | Retro Run</title>
     <link rel="icon" href="assets/retro-run-icon-transparent.png" type="image/png" />
     <link rel="preload" href="assets/fonts/VT323-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=20261222-vt323" />
+    <link rel="stylesheet" href="styles.css?v=20261222-admin-2fa" />
   </head>
   <body class="moderation-page">
     <main class="moderation-shell">
@@ -26,14 +26,29 @@
 
         <section id="adminGate" class="admin-gate" aria-labelledby="adminGateTitle">
           <div class="admin-gate-copy">
-            <span class="eyebrow">Password-protected access</span>
+            <span class="eyebrow">Two-step verification</span>
             <h2 id="adminGateTitle">Your control room stays private.</h2>
-            <p>Enter your moderation password to open reports, messages, and accounts.</p>
+            <p>Verify the code sent to the admin inbox, then enter your moderation password to open reports, messages, and accounts.</p>
             <p class="admin-gate-note">Your admin session lasts 15 minutes in this tab.</p>
           </div>
           <div class="admin-gate-panel">
-            <p id="adminGateStatus" class="admin-gate-status" role="status">Enter your moderation password to continue.</p>
-            <form id="adminPasswordForm" class="admin-gate-form">
+            <ol class="admin-steps" aria-label="Admin sign-in steps">
+              <li class="active" data-admin-step="email">1 <span>Email code</span></li>
+              <li data-admin-step="code">2 <span>Verify</span></li>
+              <li data-admin-step="password">3 <span>Password</span></li>
+            </ol>
+            <p id="adminGateStatus" class="admin-gate-status" role="status">Request a one-time code to begin.</p>
+            <form id="adminCodeRequestForm" class="admin-gate-form">
+              <p>Code destination: retrorun@schwartzdev.com</p>
+              <button class="primary-button" type="submit">Email me a code</button>
+            </form>
+            <form id="adminCodeVerifyForm" class="admin-gate-form" hidden>
+              <label for="adminCode">Eight-digit email code</label>
+              <input id="adminCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required />
+              <button class="primary-button" type="submit">Verify code</button>
+              <button id="adminCodeResend" class="admin-text-button" type="button">Send a new code</button>
+            </form>
+            <form id="adminPasswordForm" class="admin-gate-form" hidden>
               <label for="adminPassword">Moderation password</label>
               <input id="adminPassword" type="password" autocomplete="current-password" required />
               <button class="primary-button" type="submit">Open admin</button>
@@ -272,6 +287,6 @@
         </form>
       </dialog>
     </main>
-    <script src="moderation.js?v=20261221-admin-messaging"></script>
+    <script src="moderation.js?v=20261222-admin-2fa"></script>
   </body>
 </html>

@@ -8980,6 +8980,7 @@ body.retro-keyboard-open textarea:read-only {
 }
 
 .admin-gate-copy .admin-gate-note {
+  margin-top: 18px;
   padding-top: 13px;
   color: var(--admin-muted);
   border-top: 2px solid var(--admin-line);
@@ -9007,7 +9008,7 @@ body.retro-keyboard-open textarea:read-only {
   color: var(--admin-muted);
   background: #1b3b54;
   border-top: 4px solid #42617b;
-  font: 900 0.74rem/1.2 "Arial Black", Impact, sans-serif;
+  font: 900 0.9rem/1.2 "Arial Black", Impact, sans-serif;
   text-transform: uppercase;
 }
 
@@ -9020,7 +9021,7 @@ body.retro-keyboard-open textarea:read-only {
 .admin-steps span {
   display: block;
   margin-top: 3px;
-  font-size: 0.61rem;
+  font-size: 0.78rem;
 }
 
 .admin-gate-status {

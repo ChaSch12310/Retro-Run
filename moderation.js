@@ -31,7 +31,11 @@ const adminSignOut = document.getElementById("adminSignOut");
 const confirmDialog = document.getElementById("adminConfirmDialog");
 const deleteDialog = document.getElementById("adminDeleteDialog");
 const gateStatus = document.getElementById("adminGateStatus");
+const codeRequestForm = document.getElementById("adminCodeRequestForm");
+const codeVerifyForm = document.getElementById("adminCodeVerifyForm");
 const passwordForm = document.getElementById("adminPasswordForm");
+let challengeId = "";
+let verificationToken = "";
 const adminPanels = {
   overview: document.getElementById("adminOverviewPanel"),
   messages: document.getElementById("adminMessagesPanel"),
@@ -163,12 +167,26 @@ function renderInbox(reports, total, limited) {
   inboxNoteElement.textContent = limited ? "Showing the newest 250 reports." : "";
 }
 
-function showGate(message = "Enter your moderation password to continue.") {
+function setGateStep(step) {
+  codeRequestForm.hidden = step !== "email";
+  codeVerifyForm.hidden = step !== "code";
+  passwordForm.hidden = step !== "password";
+  document.querySelectorAll("[data-admin-step]").forEach((item) => {
+    item.classList.toggle("active", item.dataset.adminStep === step);
+  });
+}
+
+function showGate(message = "Request a new email code to continue.") {
   adminToken = "";
   adminExpiresAt = 0;
+  challengeId = "";
+  verificationToken = "";
   adminWorkspace.hidden = true;
   adminGate.hidden = false;
   adminSignOut.hidden = true;
+  document.getElementById("adminCode").value = "";
+  document.getElementById("adminPassword").value = "";
+  setGateStep("email");
   document.body.classList.remove("admin-accounts-fullscreen");
   if (deleteDialog.open) deleteDialog.close();
   gateStatus.textContent = message;
@@ -184,7 +202,11 @@ function confirmAdminAction(description) {
 }
 
 async function callModerationApi(path, body = {}) {
-  const protectedRoute = path !== "/api/moderation/session";
+  const protectedRoute = ![
+    "/api/moderation/session",
+    "/api/moderation/code/request",
+    "/api/moderation/code/verify",
+  ].includes(path);
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -195,8 +217,11 @@ async function callModerationApi(path, body = {}) {
     return null;
   }
   const data = await response.json().catch(() => ({}));
+  if (response.status === 403 && path === "/api/moderation/session") {
+    showGate(data.error || "Email verification expired. Request a new code.");
+  }
   if (response.status === 403 && protectedRoute && /Admin session|Sign in again/.test(data.error || "")) {
-    showGate("Your admin session ended. Enter your password to continue.");
+    showGate("Your admin session ended. Request a new email code to continue.");
   }
   if (!response.ok) throw new Error(data.error || "The admin request could not be completed.");
   return data;
@@ -492,7 +517,7 @@ async function loadAdminActivity() {
 
 async function selectAdminSection(section) {
   if (!adminToken || adminExpiresAt <= Date.now()) {
-    showGate("Your admin session ended. Enter your password to continue.");
+    showGate("Your admin session ended. Request a new email code to continue.");
     return;
   }
   adminSection = section;
@@ -585,12 +610,60 @@ document.getElementById("adminComposeForm").addEventListener("submit", async (ev
     submit.disabled = false;
   }
 });
+async function requestAdminCode() {
+  gateStatus.textContent = "Sending a one-time code...";
+  const submit = codeRequestForm.querySelector('[type="submit"]');
+  submit.disabled = true;
+  try {
+    const data = await callModerationApi("/api/moderation/code/request");
+    challengeId = data.challengeId;
+    verificationToken = "";
+    document.getElementById("adminCode").value = "";
+    setGateStep("code");
+    gateStatus.textContent = "Code sent. Check retrorun@schwartzdev.com; it expires in 10 minutes.";
+    document.getElementById("adminCode").focus();
+  } catch (error) {
+    gateStatus.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+codeRequestForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  requestAdminCode();
+});
+document.getElementById("adminCodeResend").addEventListener("click", () => {
+  setGateStep("email");
+  gateStatus.textContent = "Request a new code. Previous codes still expire after 10 minutes.";
+});
+codeVerifyForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const code = document.getElementById("adminCode");
+  gateStatus.textContent = "Checking your email code...";
+  try {
+    const data = await callModerationApi("/api/moderation/code/verify", {
+      challengeId,
+      code: code.value,
+    });
+    verificationToken = data.verificationToken;
+    code.value = "";
+    setGateStep("password");
+    gateStatus.textContent = "Email verified. Enter your moderation password within five minutes.";
+    document.getElementById("adminPassword").focus();
+  } catch (error) {
+    gateStatus.textContent = error.message;
+  }
+});
+
 passwordForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   gateStatus.textContent = "Opening secure workspace...";
   const password = document.getElementById("adminPassword");
   try {
-    const data = await callModerationApi("/api/moderation/session", { password: password.value });
+    const data = await callModerationApi("/api/moderation/session", {
+      challengeId, verificationToken, password: password.value,
+    });
     password.value = "";
     if (!data) return;
     adminToken = data.token;
@@ -611,7 +684,7 @@ adminSignOut.addEventListener("click", async () => {
   } catch {
     // A stale session is already unusable; always clear the local copy.
   }
-  showGate("Admin locked. Enter your password to return.");
+  showGate("Admin locked. Request a new email code to return.");
 });
 
 document.getElementById("adminChannel").addEventListener("change", () => {
