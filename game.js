@@ -161,7 +161,6 @@ const accountTagValueEl = document.getElementById("accountTagValue");
 const accountSignedInMessageEl = document.getElementById("accountSignedInMessage");
 const accountSignoutButtonEl = document.getElementById("accountSignoutButton");
 const accountSyncButtonEl = document.getElementById("accountSyncButton");
-const leaderboardBoardEl = document.getElementById("leaderboardBoard");
 const leaderboardCountdownEl = document.getElementById("leaderboardCountdown");
 const leaderboardLocalTimeEl = document.getElementById("leaderboardLocalTime");
 const leaderboardQueueStatusEl = document.getElementById("leaderboardQueueStatus");
@@ -3843,6 +3842,7 @@ function renderLeaderboardRows(entries) {
 }
 
 async function refreshLeaderboard() {
+  if (!leaderboardMessageEl) return flushLeaderboardQueue();
   leaderboardMessageEl.textContent = "Loading the latest standings...";
   leaderboardMessageEl.classList.remove("error");
   try {
@@ -3871,12 +3871,14 @@ async function refreshLeaderboard() {
 }
 
 function openLeaderboard() {
-  openGameLibrary();
-  refreshLeaderboard();
-  leaderboardBoardEl.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  window.location.href = "leaderboard.html";
 }
 
 function initializeLeaderboard() {
+  if (!leaderboardCountdownEl) {
+    flushLeaderboardQueue();
+    return;
+  }
   leaderboardNextUpdateAt = nextHourlyUpdate();
   updateLeaderboardCountdown();
   if (typeof setInterval === "function") {

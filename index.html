@@ -29,7 +29,7 @@
     <meta name="twitter:image" content="https://retrorun.win/assets/retro-run-share.png" />
     <link rel="icon" type="image/png" href="assets/retro-run-icon-transparent.png" />
     <link rel="apple-touch-icon" href="assets/retro-run-icon-transparent.png" />
-    <link rel="stylesheet" href="styles.css?v=20261024-report-inbox" />
+    <link rel="stylesheet" href="styles.css?v=20261221-leaderboard-page" />
   </head>
   <body>
     <main class="game-shell">
@@ -275,44 +275,6 @@
           </button>
         </div>
 
-        <section class="leaderboard-board" id="leaderboardBoard" aria-labelledby="leaderboardTitle">
-          <div class="leaderboard-card">
-            <div class="module-head leaderboard-head">
-              <div>
-                <p class="homepage-kicker">Hourly Rankings</p>
-                <h3 id="leaderboardTitle">On-The-Hour Leaderboard</h3>
-              </div>
-              <span>Top 25 Scores</span>
-            </div>
-            <div class="leaderboard-clock">
-              <div>
-                <span>Next Update In</span>
-                <strong id="leaderboardCountdown">00:00:00</strong>
-                <small class="leaderboard-countdown-units">Hours : Minutes : Seconds</small>
-              </div>
-              <p id="leaderboardLocalTime">Publishes once an hour, on the hour.</p>
-              <small id="leaderboardQueueStatus">Sign in and finish a game to enter the next update.</small>
-            </div>
-            <p class="leaderboard-message" id="leaderboardMessage" role="status" aria-live="polite">Loading the latest standings...</p>
-            <p class="leaderboard-message">Each player's best result per game, ranked by combined Tackles, Speed, and Fans scores.</p>
-            <div class="leaderboard-table-wrap">
-              <table class="leaderboard-table">
-                <thead>
-                  <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">Username</th>
-                    <th scope="col">Date</th>
-                    <th scope="col">Game</th>
-                    <th scope="col">Tackles</th>
-                    <th scope="col">Speed</th>
-                    <th scope="col">Fans</th>
-                  </tr>
-                </thead>
-                <tbody id="leaderboardRows"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
       </section>
 
       <section class="pocket-dynasty-screen" id="pocketDynastyScreen" aria-labelledby="pocketDynastyTitle" hidden>
@@ -1322,7 +1284,7 @@
       <div class="retro-keyboard-keys" id="retroKeyboardKeys"></div>
     </section>
 
-    <script src="game.js?v=20261024-report-inbox"></script>
+    <script src="game.js?v=20261221-leaderboard-page"></script>
     <script src="pocket-dynasty.js?v=20261024-report-inbox"></script>
     <script src="seasonal-profile.js?v=20260908-normal-arcade-restore"></script>
     <script>globalThis.RETRO_RUN_SEASONAL_PARITY = true;</script>

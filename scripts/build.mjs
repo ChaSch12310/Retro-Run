@@ -14,9 +14,11 @@ await mkdir(distDirectory, { recursive: true });
 
 await Promise.all([
   cp(`${projectRoot}index.html`, `${distDirectory}index.html`),
+  cp(`${projectRoot}leaderboard.html`, `${distDirectory}leaderboard.html`),
   cp(`${projectRoot}moderate.html`, `${distDirectory}moderate.html`),
   cp(`${projectRoot}styles.css`, `${distDirectory}styles.css`),
   cp(`${projectRoot}game.js`, `${distDirectory}game.js`),
+  cp(`${projectRoot}leaderboard.js`, `${distDirectory}leaderboard.js`),
   cp(`${projectRoot}moderation.js`, `${distDirectory}moderation.js`),
   cp(`${projectRoot}pocket-dynasty.js`, `${distDirectory}pocket-dynasty.js`),
   cp(`${projectRoot}seasonal-games.js`, `${distDirectory}seasonal-games.js`),

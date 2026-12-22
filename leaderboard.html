@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Leaderboard | Retro Run</title>
+    <meta name="description" content="See the top Retro Run arcade scores, updated every hour." />
+    <link rel="icon" type="image/png" href="assets/retro-run-icon-transparent.png" />
+    <link rel="stylesheet" href="styles.css?v=20261221-leaderboard-page" />
+  </head>
+  <body class="leaderboard-page">
+    <main class="leaderboard-page-shell">
+      <header class="leaderboard-page-header">
+        <a class="leaderboard-page-home" href="index.html">Retro Run</a>
+        <a class="secondary-button leaderboard-page-back" href="index.html">Back to Arcade</a>
+      </header>
+      <section class="leaderboard-board" id="leaderboardBoard" aria-labelledby="leaderboardTitle">
+        <div class="leaderboard-card">
+          <div class="module-head leaderboard-head">
+            <div>
+              <p class="homepage-kicker">Hourly Rankings</p>
+              <h1 id="leaderboardTitle">On-The-Hour Leaderboard</h1>
+            </div>
+            <span>Top 25 Scores</span>
+          </div>
+          <div class="leaderboard-clock">
+            <div>
+              <span>Next Update In</span>
+              <strong id="leaderboardCountdown">00:00:00</strong>
+              <small class="leaderboard-countdown-units">Hours : Minutes : Seconds</small>
+            </div>
+            <p id="leaderboardLocalTime">Publishes once an hour, on the hour.</p>
+            <small id="leaderboardQueueStatus">Sign in and finish a game to enter the next update.</small>
+          </div>
+          <div class="leaderboard-page-status">
+            <p class="leaderboard-message" id="leaderboardMessage" role="status" aria-live="polite">Loading the latest standings...</p>
+            <button class="secondary-button" id="leaderboardRefreshButton" type="button">Refresh Scores</button>
+          </div>
+          <p class="leaderboard-message">Each player's best result per game, ranked by combined Tackles, Speed, and Fans scores.</p>
+          <div class="leaderboard-table-wrap">
+            <table class="leaderboard-table">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Username</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Game</th>
+                  <th scope="col">Tackles</th>
+                  <th scope="col">Speed</th>
+                  <th scope="col">Fans</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboardRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script src="leaderboard.js?v=20261221-leaderboard-page" defer></script>
+  </body>
+</html>
