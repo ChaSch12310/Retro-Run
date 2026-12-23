@@ -35,7 +35,7 @@ address or confirmation step.
 
 ## Admin access
 
-The `/admin` dashboard first sends an eight-digit code to `admin@retrorun.win`,
+The `/admin` dashboard first sends an eight-digit code to `retrorun@schwartzdev.com`,
 then requires the moderation password. The address must be a verified Cloudflare
 email destination on the Workers Free plan. Failed attempts are rate-limited,
 and admin sessions expire after 15 minutes.

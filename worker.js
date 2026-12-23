@@ -26,7 +26,7 @@ const ADMIN_CODE_MS = 10 * 60 * 1000;
 const ADMIN_VERIFICATION_MS = 5 * 60 * 1000;
 const ADMIN_CODE_ATTEMPTS = 5;
 const ADMIN_CODE_REQUESTS_PER_WINDOW = 3;
-const ADMIN_EMAIL = "admin@retrorun.win";
+const ADMIN_EMAIL = "retrorun@schwartzdev.com";
 const ADMIN_PAGE_SIZE = 50;
 const PLAYER_REPORT_REASONS = new Set([
   "harassment",

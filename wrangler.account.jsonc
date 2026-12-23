@@ -33,7 +33,7 @@
     },
     {
       "name": "ADMIN_ACCESS_EMAIL",
-      "destination_address": "admin@retrorun.win",
+      "destination_address": "retrorun@schwartzdev.com",
       "allowed_sender_addresses": ["noreply@retrorun.win"]
     }
   ],

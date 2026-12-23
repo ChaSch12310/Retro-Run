@@ -660,7 +660,7 @@ async function requestAdminCode() {
     verificationToken = "";
     document.getElementById("adminCode").value = "";
     setGateStep("code");
-    gateStatus.textContent = "Code sent. Check admin@retrorun.win; it expires in 10 minutes.";
+    gateStatus.textContent = "Code sent. Check retrorun@schwartzdev.com; it expires in 10 minutes.";
     document.getElementById("adminCode").focus();
   } catch (error) {
     if (error.retryAfterSeconds) {
