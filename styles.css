@@ -6,6 +6,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("assets/fonts/PixelifySans.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 html,
 body {
   height: 100%;
@@ -9848,6 +9856,19 @@ body.moderation-page:has(.admin-workspace:not([hidden])) .moderation-header,
 body.moderation-page:has(.admin-workspace:not([hidden])) .moderation-header * {
   font-family: "Trebuchet MS", Verdana, sans-serif !important;
   font-size-adjust: none;
+}
+
+body.moderation-page:has(.admin-workspace:not([hidden])) .moderation-header h1,
+body.moderation-page .admin-overview-header h2,
+body.moderation-page .moderation-inbox-heading h2,
+body.moderation-page .moderation-report-heading h2,
+body.moderation-page .admin-overview-feed-heading h3,
+body.moderation-page .moderation-inbox-column-heading h3,
+body.moderation-page .admin-stat strong,
+body.moderation-page .admin-confirm h2 {
+  font-family: "Pixelify Sans", Verdana, sans-serif !important;
+  font-weight: 700;
+  letter-spacing: 0.015em;
 }
 
 body.moderation-page .admin-workspace,

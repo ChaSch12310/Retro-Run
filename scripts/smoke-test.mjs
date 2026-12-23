@@ -316,12 +316,15 @@ assert.match(previewWranglerConfig, /"\/admin"/);
 assert.doesNotMatch(html, /More games coming soon/i);
 assert.doesNotMatch(styles, /library-coming-soon/);
 assert.match(html, /game\.js\?v=20261222-vt323/);
-assert.match(html, /styles\.css\?v=20261223-admin-readable/);
+assert.match(html, /styles\.css\?v=20261223-admin-pixelify/);
 for (const page of [html, leaderboardHtml, moderationHtml]) {
   assert.match(page, /assets\/fonts\/VT323-Regular\.ttf/);
-  assert.match(page, /styles\.css\?v=20261223-admin-readable/);
+  assert.match(page, /styles\.css\?v=20261223-admin-pixelify/);
 }
+assert.match(styles, /font-family: "Pixelify Sans";/);
+assert.match(styles, /body\.moderation-page \.admin-overview-header h2[\s\S]*?font-family: "Pixelify Sans", Verdana, sans-serif !important;/);
 assert.ok(fs.statSync(new URL("../assets/fonts/VT323-Regular.ttf", import.meta.url)).size > 1000);
+assert.ok(fs.statSync(new URL("../assets/fonts/PixelifySans.ttf", import.meta.url)).size > 1000);
 assert.match(fs.readFileSync(new URL("../assets/fonts/VT323-OFL.txt", import.meta.url), "utf8"), /SIL OPEN FONT LICENSE/);
 assert.match(styles, /@font-face\s*\{[^}]*font-family: "VT323"/);
 assert.match(styles, /body \*,\s*body \*::before,\s*body \*::after\s*\{\s*font-family: "VT323", monospace !important;/);
