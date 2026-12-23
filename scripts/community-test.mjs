@@ -871,9 +871,19 @@ try {
   assert.equal(officialReport.status, 201);
   const officialReportId = (await officialReport.json()).reportId;
   const thirdProof = await verifiedAdminProof();
-  assert.equal((await api("/api/moderation/code/request", {
+  const limitedCodeRequest = await api("/api/moderation/code/request", {
     method: "POST", body: {},
-  })).status, 429, "Email requests must be rate-limited.");
+  });
+  assert.equal(limitedCodeRequest.status, 429, "Delivered emails must be rate-limited.");
+  assert.ok(Number(limitedCodeRequest.headers.get("Retry-After")) > 0);
+  const deliveredRateKey = await store.rateKey(
+    new Request("https://retrorun.test/api/moderation/code/request"),
+    "moderation-code-delivery-v2"
+  );
+  sql.exec("UPDATE auth_limits SET reset_at = ? WHERE rate_key = ?", Date.now() + 70_000, deliveredRateKey);
+  const shorterWait = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  assert.equal(shorterWait.status, 429);
+  assert.match((await shorterWait.json()).error, /Try again in 2 minutes/);
   const adminSessionAgain = await api("/api/moderation/session", {
     method: "POST", body: { ...thirdProof, password: "test-moderation-password" },
   });
@@ -908,6 +918,23 @@ try {
   assert.equal((await api("/api/moderation/code/verify", {
     method: "POST", body: { challengeId: lockedId, code: lockedCode },
   })).status, 401, "The right code must not work after five wrong guesses.");
+
+  sql.exec("DELETE FROM auth_limits");
+  const workingEmailBinding = store.env.ADMIN_ACCESS_EMAIL;
+  store.env.ADMIN_ACCESS_EMAIL = { async send() { throw new Error("Destination is not verified"); } };
+  const previousConsoleError = console.error;
+  let failedDelivery;
+  try {
+    console.error = () => {};
+    failedDelivery = await api("/api/moderation/code/request", { method: "POST", body: {} });
+  } finally {
+    console.error = previousConsoleError;
+    store.env.ADMIN_ACCESS_EMAIL = workingEmailBinding;
+  }
+  assert.equal(failedDelivery.status, 503);
+  assert.equal((await api("/api/moderation/code/request", {
+    method: "POST", body: {},
+  })).status, 200, "A rejected email must not use up a successful-send slot.");
   console.log("Retro Run Locker Room, friend chat, and report tests passed.");
 } finally {
   database.close();

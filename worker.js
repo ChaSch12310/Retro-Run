@@ -1607,19 +1607,28 @@ export class AccountStore {
 
   async handleAdminCodeRequest(request) {
     await readJson(request);
-    const rate = await this.consumeAuthAttempt(request, "moderation-code-request");
-    if (!rate.allowed) {
-      return errorResponse("Too many codes requested. Try again in 15 minutes.", 429, {
-        "Retry-After": String(rate.retryAfter),
+    const blocked = (seconds) => {
+      const retryAfter = Math.max(1, seconds);
+      const minutes = Math.ceil(retryAfter / 60);
+      return errorResponse(`Too many codes requested. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`, 429, {
+        "Retry-After": String(retryAfter),
       });
-    }
-    const requests = this.one("SELECT attempts FROM auth_limits WHERE rate_key = ?", rate.rateKey);
+    };
+    const attempt = await this.consumeAuthAttempt(request, "moderation-code-attempt-v2");
+    if (!attempt.allowed) return blocked(attempt.retryAfter);
+    const rate = await this.consumeAuthAttempt(request, "moderation-code-delivery-v2");
+    if (!rate.allowed) return blocked(rate.retryAfter);
+    const refund = () => this.sql.exec(
+      "UPDATE auth_limits SET attempts = MAX(0, attempts - 1) WHERE rate_key = ?",
+      rate.rateKey
+    );
+    const requests = this.one("SELECT attempts, reset_at FROM auth_limits WHERE rate_key = ?", rate.rateKey);
     if (Number(requests?.attempts) > ADMIN_CODE_REQUESTS_PER_WINDOW) {
-      return errorResponse("Too many codes requested. Try again in 15 minutes.", 429, {
-        "Retry-After": String(Math.ceil(AUTH_WINDOW_MS / 1000)),
-      });
+      refund();
+      return blocked(Math.ceil((requests.reset_at - Date.now()) / 1000));
     }
     if (!this.env.ADMIN_ACCESS_EMAIL?.send) {
+      refund();
       return errorResponse("Admin email is unavailable. Contact the site owner.", 503);
     }
     const now = Date.now();
@@ -1640,6 +1649,7 @@ export class AccountStore {
     );
     if (!delivery.sent) {
       this.sql.exec("DELETE FROM admin_challenges WHERE id = ?", challengeId);
+      refund();
       return errorResponse("Could not send the admin code. Try again later.", 503);
     }
     return jsonResponse({ challengeId, expiresAt: now + ADMIN_CODE_MS });
