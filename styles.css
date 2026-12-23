@@ -9833,3 +9833,69 @@ body .support-link {
 body small {
   font-size: max(0.72rem, 0.85em);
 }
+
+/* The signed-in control room is a working tool, not part of the pixel-font game UI. */
+body.moderation-page .admin-workspace,
+body.moderation-page .admin-workspace *,
+body.moderation-page .admin-workspace *::before,
+body.moderation-page .admin-workspace *::after,
+body.moderation-page .admin-confirm,
+body.moderation-page .admin-confirm *,
+body.moderation-page .admin-confirm *::before,
+body.moderation-page .admin-confirm *::after,
+body.moderation-page:has(.admin-workspace:not([hidden])) .moderation-home-link,
+body.moderation-page:has(.admin-workspace:not([hidden])) .moderation-header,
+body.moderation-page:has(.admin-workspace:not([hidden])) .moderation-header * {
+  font-family: "Trebuchet MS", Verdana, sans-serif !important;
+  font-size-adjust: none;
+}
+
+body.moderation-page .admin-workspace,
+body.moderation-page .admin-confirm {
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+body.moderation-page .admin-sidebar .eyebrow,
+body.moderation-page .admin-overview-feed-heading button,
+body.moderation-page .admin-account-status,
+body.moderation-page .admin-compose-identity em,
+body.moderation-page .moderation-inbox-state {
+  font-size: 0.8rem;
+}
+
+body.moderation-page .admin-sidebar p,
+body.moderation-page .admin-overview-updated,
+body.moderation-page .admin-account-toolbar,
+body.moderation-page .admin-panel-note,
+body.moderation-page .admin-activity-item span,
+body.moderation-page .admin-account-sheet {
+  font-size: 0.9rem;
+}
+
+body.moderation-page .admin-tab,
+body.moderation-page .moderation-status,
+body.moderation-page .admin-stat span,
+body.moderation-page .admin-stat small,
+body.moderation-page .admin-account-sheet thead th,
+body.moderation-page .admin-account-actions button,
+body.moderation-page .moderation-inbox-item > span:last-child,
+body.moderation-page .moderation-details dt {
+  font-size: 0.85rem;
+}
+
+body.moderation-page .admin-overview-feed-heading h3,
+body.moderation-page .admin-list-card,
+body.moderation-page .admin-confirm p {
+  font-size: 1rem;
+}
+
+body.moderation-page:has(.admin-workspace:not([hidden])) .moderation-header .eyebrow,
+body.moderation-page:has(.admin-workspace:not([hidden])) .moderation-lock {
+  font-size: 0.8rem;
+}
+
+body.moderation-page .admin-workspace :is(button, input, select, textarea, summary),
+body.moderation-page .admin-confirm :is(button, input) {
+  line-height: 1.3;
+}

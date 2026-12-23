@@ -316,10 +316,10 @@ assert.match(previewWranglerConfig, /"\/admin"/);
 assert.doesNotMatch(html, /More games coming soon/i);
 assert.doesNotMatch(styles, /library-coming-soon/);
 assert.match(html, /game\.js\?v=20261222-vt323/);
-assert.match(html, /styles\.css\?v=20261222-code-countdown/);
+assert.match(html, /styles\.css\?v=20261223-admin-readable/);
 for (const page of [html, leaderboardHtml, moderationHtml]) {
   assert.match(page, /assets\/fonts\/VT323-Regular\.ttf/);
-  assert.match(page, /styles\.css\?v=20261222-code-countdown/);
+  assert.match(page, /styles\.css\?v=20261223-admin-readable/);
 }
 assert.ok(fs.statSync(new URL("../assets/fonts/VT323-Regular.ttf", import.meta.url)).size > 1000);
 assert.match(fs.readFileSync(new URL("../assets/fonts/VT323-OFL.txt", import.meta.url), "utf8"), /SIL OPEN FONT LICENSE/);
