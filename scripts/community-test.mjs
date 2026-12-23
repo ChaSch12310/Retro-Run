@@ -116,6 +116,7 @@ async function verifiedAdminProof() {
   const { challengeId } = await requested.json();
   const email = sentAdminCodes.at(-1);
   assert.equal(email.to, "retrorun@schwartzdev.com");
+  assert.match(email.subject, /^admin access code request \[\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}:\d{2}\.\d{3} (?:AM|PM) C(?:S|D)T\]$/);
   const code = email.text.match(/\b\d{8}\b/)?.[0];
   assert.ok(code, "The Cloudflare email must contain an eight-digit code.");
   const verified = await api("/api/moderation/code/verify", {
@@ -438,6 +439,7 @@ try {
   assert.equal(privateReport.status, 201);
   assert.equal(sentPlayerReports.length, 1);
   assert.equal(sentPlayerReports[0].to, "retrorun@schwartzdev.com");
+  assert.match(sentPlayerReports[0].subject, /^Retro Run player report #[a-f0-9]{12}: @/);
   assert.match(sentPlayerReports[0].text, /Location: Friend chat/);
   assert.match(sentPlayerReports[0].text, /admin\?report=/);
 
@@ -503,6 +505,7 @@ try {
   assert.equal(playerReportData.emailSent, true);
   assert.equal(sentPlayerReports.length, 2);
   assert.equal(sentPlayerReports[1].to, "retrorun@schwartzdev.com");
+  assert.notEqual(sentPlayerReports[1].subject, sentPlayerReports[0].subject);
   assert.match(sentPlayerReports[1].text, /Reported player: Alice Runner \(@alice_chat\)/);
   assert.match(sentPlayerReports[1].text, /Message: Great run, Bob!/);
   assert.match(sentPlayerReports[1].text, new RegExp(`admin\\?report=${playerReportData.reportId}`));
@@ -523,6 +526,7 @@ try {
   assert.equal(firstCodeRequest.status, 200);
   const { challengeId: firstChallengeId } = await firstCodeRequest.json();
   const firstCode = sentAdminCodes.at(-1).text.match(/\b\d{8}\b/)?.[0];
+  const firstCodeSubject = sentAdminCodes.at(-1).subject;
   assert.equal((await api("/api/moderation/code/verify", {
     method: "POST", body: { challengeId: firstChallengeId, code: firstCode === "00000000" ? "00000001" : "00000000" },
   })).status, 401);
@@ -541,6 +545,7 @@ try {
     method: "POST", body: { ...firstProof, password: "test-moderation-password" },
   })).status, 403, "An email proof must be consumed even when the password is wrong.");
   const secondProof = await verifiedAdminProof();
+  assert.notEqual(sentAdminCodes.at(-1).subject, firstCodeSubject);
   const adminSession = await api("/api/moderation/session", {
     method: "POST", body: { ...secondProof, password: "test-moderation-password" },
   });
@@ -600,6 +605,7 @@ try {
   assert.equal(issueReportData.emailSent, true);
   assert.equal(sentIssueReports.length, 1);
   assert.equal(sentIssueReports[0].to, "retrorun@schwartzdev.com");
+  assert.match(sentIssueReports[0].subject, /^Retro Run issue #[a-f0-9]{12}: Gridiron Dash - /);
   assert.match(sentIssueReports[0].text, /Game: Gridiron Dash/);
   assert.match(sentIssueReports[0].text, /1920x1080/);
   assert.match(sentIssueReports[0].text, /admin\?report=/);

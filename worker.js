@@ -1640,10 +1640,22 @@ export class AccountStore {
        VALUES (?, ?, ?, ?, 0)`,
       challengeId, await sha256(`${challengeId}:${code}`), now, now + ADMIN_CODE_MS
     );
+    const requestTime = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Chicago",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      fractionalSecondDigits: 3,
+      hour12: true,
+      timeZoneName: "short",
+    }).format(now);
     const delivery = await this.sendReportEmail(
       this.env.ADMIN_ACCESS_EMAIL,
       ADMIN_EMAIL,
-      "Retro Run admin sign-in code",
+      `admin access code request [${requestTime}]`,
       `Your Retro Run admin sign-in code is ${code}. It expires in 10 minutes. If you did not request this, ignore this message.`,
       "Retro Run Admin"
     );
@@ -2283,7 +2295,7 @@ export class AccountStore {
     const delivery = await this.sendReportEmail(
       this.env.PLAYER_REPORT_EMAIL,
       "retrorun@schwartzdev.com",
-      `Retro Run player report: @${target.tag}`,
+      `Retro Run player report #${reserved.reportId.replaceAll("-", "").slice(0, 12)}: @${target.tag}`,
       emailText
     );
     this.finishReportEmail(reserved.reportId, delivery);
@@ -2330,7 +2342,7 @@ export class AccountStore {
     const delivery = await this.sendReportEmail(
       this.env.ISSUE_REPORT_EMAIL,
       "retrorun@schwartzdev.com",
-      `Retro Run issue: ${context.gameName} - ${category}`,
+      `Retro Run issue #${reserved.reportId.replaceAll("-", "").slice(0, 12)}: ${context.gameName} - ${category}`,
       emailText
     );
     this.finishReportEmail(reserved.reportId, delivery);
