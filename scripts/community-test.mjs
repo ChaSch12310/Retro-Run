@@ -115,7 +115,7 @@ async function verifiedAdminProof() {
   assert.equal(requested.status, 200);
   const { challengeId } = await requested.json();
   const email = sentAdminCodes.at(-1);
-  assert.equal(email.to, "retrorun@schwartzdev.com");
+  assert.equal(email.to, "admin@retrorun.win");
   const code = email.text.match(/\b\d{8}\b/)?.[0];
   assert.ok(code, "The Cloudflare email must contain an eight-digit code.");
   const verified = await api("/api/moderation/code/verify", {

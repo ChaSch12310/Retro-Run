@@ -35,8 +35,10 @@ address or confirmation step.
 
 ## Admin access
 
-The `/admin` dashboard requires the moderation password. Failed attempts are
-rate-limited, and admin sessions expire after 15 minutes. No email code is sent.
+The `/admin` dashboard first sends an eight-digit code to `admin@retrorun.win`,
+then requires the moderation password. The address must be a verified Cloudflare
+email destination on the Workers Free plan. Failed attempts are rate-limited,
+and admin sessions expire after 15 minutes.
 The Accounts tab can permanently delete a player after the admin re-enters the
 moderation password and the exact account tag. Deletion removes the player's
 account, sign-ins, saves, scores, messages, and social links in one transaction.
