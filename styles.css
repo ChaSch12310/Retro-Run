@@ -9032,6 +9032,16 @@ body.retro-keyboard-open textarea:read-only {
   line-height: 1.4;
 }
 
+.admin-code-cooldown {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  color: var(--admin-gold);
+  background: #091d2d;
+  border: 2px solid var(--admin-gold);
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+}
+
 .admin-gate-form {
   display: grid;
   gap: 12px;

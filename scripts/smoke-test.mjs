@@ -294,6 +294,11 @@ assert.match(moderationSource, /password: password\.value/);
 assert.match(moderationSource, /verificationToken|challengeId/);
 assert.match(moderationHtml, /id="adminCodeRequestForm"/);
 assert.match(moderationHtml, /id="adminCodeVerifyForm"/);
+assert.match(moderationHtml, /id="adminCodeCooldown"[^>]*role="timer"/);
+assert.match(moderationHtml, /moderation\.js\?v=20261222-code-countdown/);
+assert.match(moderationSource, /response\.headers\.get\("Retry-After"\)/);
+assert.match(moderationSource, /setInterval\(updateCodeRetryCountdown, 1000\)/);
+assert.match(moderationSource, /sessionStorage\.setItem\(CODE_RETRY_KEY/);
 assert.match(moderationSource, /Select any current or previous report/);
 assert.match(moderationSource, /location\.replace\("\/"\)/);
 assert.match(buildSource, /moderate\.html/);
@@ -311,10 +316,10 @@ assert.match(previewWranglerConfig, /"\/admin"/);
 assert.doesNotMatch(html, /More games coming soon/i);
 assert.doesNotMatch(styles, /library-coming-soon/);
 assert.match(html, /game\.js\?v=20261222-vt323/);
-assert.match(html, /styles\.css\?v=20261222-admin-2fa/);
+assert.match(html, /styles\.css\?v=20261222-code-countdown/);
 for (const page of [html, leaderboardHtml, moderationHtml]) {
   assert.match(page, /assets\/fonts\/VT323-Regular\.ttf/);
-  assert.match(page, /styles\.css\?v=20261222-admin-2fa/);
+  assert.match(page, /styles\.css\?v=20261222-code-countdown/);
 }
 assert.ok(fs.statSync(new URL("../assets/fonts/VT323-Regular.ttf", import.meta.url)).size > 1000);
 assert.match(fs.readFileSync(new URL("../assets/fonts/VT323-OFL.txt", import.meta.url), "utf8"), /SIL OPEN FONT LICENSE/);

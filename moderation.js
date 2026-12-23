@@ -31,9 +31,14 @@ const adminSignOut = document.getElementById("adminSignOut");
 const confirmDialog = document.getElementById("adminConfirmDialog");
 const deleteDialog = document.getElementById("adminDeleteDialog");
 const gateStatus = document.getElementById("adminGateStatus");
+const cooldownElement = document.getElementById("adminCodeCooldown");
 const codeRequestForm = document.getElementById("adminCodeRequestForm");
+const codeRequestButton = codeRequestForm.querySelector('[type="submit"]');
 const codeVerifyForm = document.getElementById("adminCodeVerifyForm");
 const passwordForm = document.getElementById("adminPasswordForm");
+const CODE_RETRY_KEY = "retro-run-admin-code-retry-until";
+let codeRetryUntil = 0;
+let codeRetryTimer = null;
 let challengeId = "";
 let verificationToken = "";
 const adminPanels = {
@@ -176,6 +181,33 @@ function setGateStep(step) {
   });
 }
 
+function updateCodeRetryCountdown() {
+  const seconds = Math.max(0, Math.ceil((codeRetryUntil - Date.now()) / 1000));
+  if (seconds === 0) {
+    if (codeRetryTimer) clearInterval(codeRetryTimer);
+    codeRetryTimer = null;
+    codeRetryUntil = 0;
+    cooldownElement.hidden = true;
+    codeRequestButton.disabled = false;
+    try { sessionStorage.removeItem(CODE_RETRY_KEY); } catch { /* Storage may be unavailable. */ }
+    if (!adminGate.hidden && !codeRequestForm.hidden) gateStatus.textContent = "You can request a new code now.";
+    return;
+  }
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const remainingSeconds = String(seconds % 60).padStart(2, "0");
+  cooldownElement.textContent = `Try again in ${minutes}:${remainingSeconds}`;
+  cooldownElement.hidden = false;
+  codeRequestButton.disabled = true;
+}
+
+function startCodeRetryCountdown(deadline) {
+  codeRetryUntil = deadline;
+  if (codeRetryTimer) clearInterval(codeRetryTimer);
+  try { sessionStorage.setItem(CODE_RETRY_KEY, String(deadline)); } catch { /* Storage may be unavailable. */ }
+  updateCodeRetryCountdown();
+  if (codeRetryUntil > Date.now()) codeRetryTimer = setInterval(updateCodeRetryCountdown, 1000);
+}
+
 function showGate(message = "Request a new email code to continue.") {
   adminToken = "";
   adminExpiresAt = 0;
@@ -190,6 +222,7 @@ function showGate(message = "Request a new email code to continue.") {
   document.body.classList.remove("admin-accounts-fullscreen");
   if (deleteDialog.open) deleteDialog.close();
   gateStatus.textContent = message;
+  if (codeRetryUntil > Date.now()) gateStatus.textContent = "Code requests are limited. Watch the countdown below.";
 }
 
 function confirmAdminAction(description) {
@@ -223,7 +256,14 @@ async function callModerationApi(path, body = {}) {
   if (response.status === 403 && protectedRoute && /Admin session|Sign in again/.test(data.error || "")) {
     showGate("Your admin session ended. Request a new email code to continue.");
   }
-  if (!response.ok) throw new Error(data.error || "The admin request could not be completed.");
+  if (!response.ok) {
+    const error = new Error(data.error || "The admin request could not be completed.");
+    if (path === "/api/moderation/code/request" && response.status === 429) {
+      const seconds = Number(response.headers.get("Retry-After"));
+      if (Number.isFinite(seconds) && seconds > 0) error.retryAfterSeconds = seconds;
+    }
+    throw error;
+  }
   return data;
 }
 
@@ -611,9 +651,9 @@ document.getElementById("adminComposeForm").addEventListener("submit", async (ev
   }
 });
 async function requestAdminCode() {
+  if (codeRetryUntil > Date.now()) return;
   gateStatus.textContent = "Sending a one-time code...";
-  const submit = codeRequestForm.querySelector('[type="submit"]');
-  submit.disabled = true;
+  codeRequestButton.disabled = true;
   try {
     const data = await callModerationApi("/api/moderation/code/request");
     challengeId = data.challengeId;
@@ -623,9 +663,12 @@ async function requestAdminCode() {
     gateStatus.textContent = "Code sent. Check retrorun@schwartzdev.com; it expires in 10 minutes.";
     document.getElementById("adminCode").focus();
   } catch (error) {
-    gateStatus.textContent = error.message;
+    if (error.retryAfterSeconds) {
+      gateStatus.textContent = "Too many codes requested. Watch the countdown below.";
+      startCodeRetryCountdown(Date.now() + error.retryAfterSeconds * 1000);
+    } else gateStatus.textContent = error.message;
   } finally {
-    submit.disabled = false;
+    codeRequestButton.disabled = codeRetryUntil > Date.now();
   }
 }
 
@@ -758,3 +801,11 @@ for (const [id, section, step] of [
     selectAdminSection(section);
   });
 }
+
+try {
+  const savedDeadline = Number(sessionStorage.getItem(CODE_RETRY_KEY));
+  if (Number.isFinite(savedDeadline) && savedDeadline > Date.now()) {
+    gateStatus.textContent = "Code requests are limited. Watch the countdown below.";
+    startCodeRetryCountdown(savedDeadline);
+  }
+} catch { /* Storage may be unavailable. */ }
